@@ -1119,7 +1119,6 @@ html.dn .herr-b .ico{width:20px;height:20px}
 html.dn .herr-b i{margin-left:auto}
 html.dn .dia-ca,html.dn .dia-cb,html.dn .dia-eq{display:flex;flex-direction:column;gap:10px;min-width:0}
 html.dn .dia-tit{margin:0 2px}
-html.dn .dia-cb .dia-tit{order:-2}
 /* Incidencias: técnicos en tarjeta y cada línea sombreada con el color de su estado */
 html.dn #groupsPanel{gap:10px 12px}
 html.dn .tg-b{border-top:1px solid var(--line);padding:6px 10px 10px}
@@ -1154,6 +1153,17 @@ html.dn .dk{border-radius:14px;box-shadow:var(--dn-sombra)}
 .dk-s{font-size:12px;color:var(--ink-dim)}
 .dk-bar{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:4px}
 .dk-bar i{display:block;height:100%;background:var(--done);border-radius:999px}
+/* Mi día: columnas plegables (sección sin tarjeta; el título pliega) */
+.dsec.dgrupo,html.dn .dsec.dgrupo{background:none;border:0;padding:0;box-shadow:none;border-radius:0}
+.dgrupo > .dsh{margin:0 0 6px}
+.dgrupo > .dsh .dia-tit{margin:0}
+.dgrupo.cerrada{padding-bottom:0}
+.dg-c{display:flex;flex-direction:column;gap:10px;min-width:0}
+.dgrupo.dsub > .dsh{margin:0 0 4px}
+.dgrupo.dsub > .dsh .ah-g{margin:0}
+.ah-vistos{margin-left:auto}
+.ah-visto{color:var(--ink-faint)}
+.ah-visto:hover{color:var(--done-tx);border-color:var(--done)}
 /* Mi día › Ahora: lo urgente con su acción */
 .ah-lista{display:grid;gap:6px}
 .ah-it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
@@ -1165,7 +1175,7 @@ html.dn .ah-it{box-shadow:var(--dn-sombra)}
 .ah-m{font-size:12px;color:var(--ink-dim);margin-top:2px}
 .ah-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ah-mas{justify-self:start;align-self:flex-start}
-.ah-g{font-size:12px;font-weight:600;color:var(--ink-dim);margin:2px 2px -2px}
+.ah-g{font-size:12px;font-weight:600;color:var(--ink-dim);margin:2px}
 /* Mi día › Tu equipo y piloto */
 .eq-card{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;font:inherit;color:var(--ink)}
 html.dn .eq-card{border-radius:14px;box-shadow:var(--dn-sombra)}

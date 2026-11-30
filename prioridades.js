@@ -47,7 +47,7 @@ function queHacerLista() {
   return [...lista.values()].sort((a, b) => b.peso - a.peso || cad(a.r) - cad(b.r));
 }
 function abrirQueHacer() {
-  const l = queHacerLista(), vis = l.slice(0, QH_MAX), m = document.getElementById('modal');
+  const l = queHacerLista().filter(x => !riesgoVisto(x)), vis = l.slice(0, QH_MAX), m = document.getElementById('modal');   // sin los vistos hoy en Mi día
   const nivel = p => p >= 85 ? 3 : p >= 70 ? 2 : 1;
   m.innerHTML = `<div class="md-box md-qh"><div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Qué hacer ahora</div><div class="dw-sub">${l.length ? plural(l.length, 'incidencia') + ' por orden de riesgo. Pulsa una para abrir su ficha.' : 'Nada urgente.'}</div></div><button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
     ${vis.length ? `<div class="qh-lista">${vis.map(x => { const r = x.r, op = cleanInitials(r.operario); return `<button class="qh-it" onclick="cerrarModal();openTicket('${jsq(tkey(r))}')"><span class="qh-dot n${nivel(x.peso)}"></span><span class="mono">${esc(String(r.num).slice(-5))}</span><b>${esc(esPool(r) ? 'Sin asig.' : op)}</b><span class="qh-sede">${esc(r.descCliente || '—')}<small>${esc(r.descSede || '')}${r.poblacion ? ' · ' + esc(r.poblacion) : ''}</small></span><span class="qh-mot">${esc(x.motivo)}</span></button>`; }).join('')}</div>${l.length > QH_MAX ? `<div class="dempty">Y ${l.length - QH_MAX} más de menor riesgo.</div>` : ''}` : '<div class="dempty">Todo al día.</div>'}</div>`;

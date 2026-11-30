@@ -801,7 +801,7 @@ document.addEventListener('drop', e => {
 }, true);
 
 // ===== Secciones plegables de Mi día =====
-const PLIEGUE_DEF = { secNov: false };   // abiertas por defecto; el resto (tareas), plegadas
+const PLIEGUE_DEF = { secNov: false, gAhora: false, gPor: false, gRiesgo: false, gPend: false, gEquipo: false, gSeg: false };   // abiertas por defecto; el resto (tareas), plegadas
 function plegada(id) { return id in pliegues ? pliegues[id] : !(id in PLIEGUE_DEF); }
 function aplicarPliegues(root) {
   root.querySelectorAll('.dsec[id]').forEach(s => {

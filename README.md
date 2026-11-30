@@ -50,8 +50,8 @@ Web: **https://angriogon.github.io/VISOR-INCIDENCIAS/**. Son archivos estáticos
 
 Arriba, la fecha y cuántas cosas quedan pendientes (y cuántas urgentes). Debajo, las **cifras del día**, que se pueden pulsar: visitas de hoy hechas (con barra), Sin asignar de tu zona, Caducidades, Asignadas sin revisar (con servidor) y Mañana.
 
-En pantallas anchas, tres columnas (dos en portátil, una en tablet):
-- **Ahora:** primero **Por asignar** (Sin asignar de tu zona con su ★ recomendado y **Asignar a…**, que pide confirmación como siempre y, si el técnico ya va cerca otro día, pone ese día) y después **Riesgos** (lo de «Qué hacer ahora»). Debajo, **Pendiente por tipo** con sus listas.
+En pantallas anchas, tres columnas (dos en portátil, una en tablet). Cada columna y cada bloque se pliegan pulsando su título, y los botones de plegar/desplegar de arriba lo hacen con todo a la vez:
+- **Ahora:** primero **Por asignar** (Sin asignar de tu zona con su ★ recomendado y **Asignar a…**, que pide confirmación como siempre y, si el técnico ya va cerca otro día, pone ese día) y después **Riesgos** (lo de «Qué hacer ahora»). Con ✓ un riesgo queda **visto**: no vuelve a salir hasta mañana si sigue igual (si a esa incidencia le sale otro riesgo distinto, aparece). «N vistos hoy · Mostrar» los enseña. Debajo, **Pendiente por tipo** con sus listas.
 - **Tu equipo:** solo lo que pide atención: técnicos sin actividad a la hora del aviso, no disponibles con incidencias, sobrecargas y solapes de hoy. Si no hay nada, «Equipo en orden». Y **Mañana**: técnicos sin ruta, visitas sin hora y lo que falta de «Mañana listo».
 - **Seguimiento:** el **piloto** (acierto de hoy del modo sombra, propuestas abiertas y asignadas sin revisar) y **Novedades**, con botones por tipo (nuevas, reasignadas, de estado…) para filtrar. Con todo visto, enseña lo último de hoy atenuado.
 

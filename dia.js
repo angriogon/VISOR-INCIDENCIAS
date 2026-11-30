@@ -682,7 +682,7 @@ function tareaHtml(x) {
 // Herramientas del día: [icono, texto, número, aviso, acción, explicación]. Las usan Mi día y el menú del diseño nuevo (dnMenu, ajustes.js)
 function herramientasDia() {
   if (typeof revisionPendientes !== 'function') return [];   // ajustes.js aún no ha cargado (primer pintado)
-  const qh = queHacerLista(), qhU = qh.filter(x => x.peso >= 85).length, rev = revisionPendientes().length;
+  const qh = queHacerLista().filter(x => !riesgoVisto(x)), qhU = qh.filter(x => x.peso >= 85).length, rev = revisionPendientes().length;
   const man = mananaComprobaciones().lista.filter(x => x.n).length, c = misCambios('hoy'), mal = c.filter(e => !e.ok).length;
   const sc = horaPasada(horaCierre()) && tecCfg.cierreOn !== false ? sinCerrarHoy().length : 0;
   const h = [
@@ -715,6 +715,18 @@ const AHORA_MAX = 8;
 // Mañana listo usa funciones de ajustes.js: en el primer pintado (antes de cargarlo) esa parte se deja para el siguiente
 const mananaPuede = () => typeof sinCerrarHoy === 'function' && typeof revisionPendientes === 'function';
 let ahoraTodas = false, novTipo = '';
+// Riesgos vistos: se ocultan hasta mañana. Cuentan por incidencia y tipo de riesgo (peso): si aparece otro, vuelve a salir.
+const RIESGO_KEY = 'dispatcher_riesgos_vistos_v1';
+let riesgosVistos = lsGet(RIESGO_KEY, {}), riesgosVer = false;
+const riesgoId = x => tkey(x.r) + '|' + x.peso;
+const riesgoVisto = x => riesgosVistos[riesgoId(x)] === isoHoy();
+function riesgoMarcar(id, si) {
+  const hoy = isoHoy();
+  Object.keys(riesgosVistos).forEach(k => { if (riesgosVistos[k] !== hoy) delete riesgosVistos[k]; });   // los de otros días ya no cuentan
+  if (si) riesgosVistos[id] = hoy; else delete riesgosVistos[id];
+  lsSet(RIESGO_KEY, riesgosVistos); renderDia(true); if (typeof dnMenu === 'function') dnMenu();
+  if (si) toast('Visto: no vuelve a salir hasta mañana (si sigue igual)');
+}
 function ahoraLista() {
   const l = queHacerLista(), ks = new Set(l.map(x => tkey(x.r)));
   sinListas().mias.forEach(r => { if (!ks.has(tkey(r))) l.push({ r, peso: 50, motivo: 'Sin asignar en tu zona' }); });
@@ -731,17 +743,22 @@ function ahoraFila(x) {
   return `<div class="ah-it n${niv}"><span class="qh-dot n${niv}"></span>
     <div class="ah-tx"><div class="ah-l1"><a href="#" class="mono" onclick="openTicket('${jsq(k)}');return false">${esc(String(r.num).slice(-6))}</a> <b>${esc(r.descSede || r.descCliente || '—')}</b>${lugar ? ' · ' + esc(lugar) : ''}${esPool(r) ? '' : ' · ' + esc(cleanInitials(r.operario))}</div>
       <div class="ah-m">${esc(x.motivo)}${recTx}</div></div>
-    <div class="ah-acc">${acc}<button class="btn sm" onclick="openTicket('${jsq(k)}')">Ficha</button></div></div>`;
+    <div class="ah-acc">${acc}<button class="btn sm" onclick="openTicket('${jsq(k)}')">Ficha</button>${esPool(r) ? '' : riesgoVisto(x)
+      ? `<button class="btn sm ghost" onclick="riesgoMarcar('${jsq(riesgoId(x))}',false)" title="Volver a mostrarlo hoy">Mostrar</button>`
+      : `<button class="iconbtn sm ah-visto" onclick="riesgoMarcar('${jsq(riesgoId(x))}',true)" title="Visto: ocultar hasta mañana" aria-label="Marcar como visto hasta mañana">✓</button>`}</div></div>`;
 }
 // Primero lo que está por asignar en tu zona (se resuelve con un clic), después los riesgos
 function ahoraHtml() {
   if (!mananaPuede()) return '';
-  const l = ahoraLista(), por = l.filter(x => esPool(x.r)), riesgo = l.filter(x => !esPool(x.r));
-  if (!l.length) return `<div class="tarea-ok">${ico('ok')} Nada urgente ahora mismo.</div>`;
+  const l = ahoraLista(), por = l.filter(x => esPool(x.r)), todos = l.filter(x => !esPool(x.r));
+  const vistos = todos.filter(riesgoVisto), riesgo = riesgosVer ? todos : todos.filter(x => !riesgoVisto(x));
+  if (!por.length && !riesgo.length) return `<div class="tarea-ok">${ico('ok')} Nada urgente ahora mismo.${vistos.length ? ` <button class="btn sm ghost" onclick="riesgosVer=true;renderDia(true)">Ver ${plural(vistos.length, 'riesgo')} visto${vistos.length === 1 ? '' : 's'} hoy</button>` : ''}</div>`;
   const vis = ahoraTodas ? riesgo : riesgo.slice(0, Math.max(3, AHORA_MAX - por.length));
-  return `${por.length ? `<div class="ah-g">Por asignar · ${por.length}</div><div class="ah-lista">${por.map(ahoraFila).join('')}</div>` : ''}
-    ${riesgo.length ? `<div class="ah-g">Riesgos · ${riesgo.length}</div><div class="ah-lista">${vis.map(ahoraFila).join('')}</div>` : ''}
-    ${riesgo.length > vis.length || ahoraTodas ? `<button class="btn sm ghost ah-mas" onclick="ahoraTodas=!ahoraTodas;renderDia(true)">${ahoraTodas ? 'Ver menos' : 'Ver los ' + riesgo.length + ' riesgos'}</button>` : ''}`;
+  const grupo = (id, tit, n, cuerpo, extra) => `<section class="dsec dgrupo dsub" id="${id}"><div class="dsh"><h4 class="ah-g">${tit} · ${n}</h4>${extra || ''}</div><div class="dg-c">${cuerpo}</div></section>`;
+  return `${por.length ? grupo('gPor', 'Por asignar', por.length, `<div class="ah-lista">${por.map(ahoraFila).join('')}</div>`) : ''}
+    ${riesgo.length || vistos.length ? grupo('gRiesgo', 'Riesgos', riesgo.length, `<div class="ah-lista">${vis.map(ahoraFila).join('')}</div>
+      ${riesgo.length > vis.length || ahoraTodas ? `<button class="btn sm ghost ah-mas" onclick="ahoraTodas=!ahoraTodas;renderDia(true)">${ahoraTodas ? 'Ver menos' : 'Ver los ' + riesgo.length + ' riesgos'}</button>` : ''}`,
+      vistos.length ? `<button class="btn sm ghost ah-vistos" onclick="riesgosVer=!riesgosVer;renderDia(true)">${riesgosVer ? 'Ocultar los vistos' : plural(vistos.length, 'visto') + ' hoy · Mostrar'}</button>` : '') : ''}`;
 }
 async function ahoraAsignar(k, op) {
   const r = ticketDe(k); if (!r) return;
@@ -764,7 +781,9 @@ function diaCifrasHtml(cads, cadV, cadU, sin) {
     ${man ? it(faltan ? (horaPasada('15:00') ? 'media' : '') : 'ok', 'abrirMananaListo()', 'Mañana ' + esc(DIAS[man.M.getDay()]), faltan || ico('ok'), faltan ? (faltan === 1 ? 'falta 1 cosa' : `faltan ${faltan} cosas`) : plural(man.visitas, 'visita') + ' · listo') : ''}
   </div>`;
 }
-function diaAbrir(id) { if (pliegues[id]) plegar(id, false); const s = document.getElementById(id); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+// Columna de Mi día plegable (pulsando su título o con «plegar/desplegar todo» de arriba); se recuerda como las demás
+function diaGrupo(id, tit, cuerpo) { return cuerpo ? `<section class="dsec dgrupo" id="${id}"><div class="dsh"><h3 class="dia-tit">${tit}</h3></div><div class="dg-c">${cuerpo}</div></section>` : ''; }
+function diaAbrir(id) { ['gPend', id].forEach(x => { if (plegada(x)) plegar(x, false); }); const s = document.getElementById(id); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 // Tu equipo: solo lo que pide atención (sin actividad, no disponibles con incidencias, sobrecargas y solapes) y mañana
 function equipoAvisos() {
   const out = [], ruta = rutaHoy().filter(x => TECNICOS.includes(cleanInitials(x.op)));
@@ -850,11 +869,10 @@ function renderDia(force) {
     <div class="dia-top"><h1>${esc(fecha)}</h1><span class="dia-res${urg ? ' urg' : tareas.length ? '' : ' ok'}">${tareas.length ? '' : ico('ok') + ' '}${esc(resumen)}</span></div>
     ${herramientasDiaHtml()}
     ${diaCifrasHtml(cads, cadV, cadU, sin)}
-    <div class="dia-ca"><h3 class="dia-tit">Ahora</h3>${ahoraHtml()}
-    <h3 class="dia-tit">Pendiente por tipo</h3>
-    <div class="tareas">${tareas.length ? tareas.map(tareaHtml).join('') : `<div class="tarea-ok">${ico('ok')} Nada pendiente: sin caducidades ni incidencias sin asignar.</div>`}</div></div>
-    <div class="dia-eq"><h3 class="dia-tit">Tu equipo</h3>${equipoHtml()}</div>
-    <div class="dia-cb"><h3 class="dia-tit">Seguimiento</h3>${pilotoHtml()}
+    <div class="dia-ca">${diaGrupo('gAhora', 'Ahora', ahoraHtml())}
+    ${diaGrupo('gPend', 'Pendiente por tipo', `<div class="tareas">${tareas.length ? tareas.map(tareaHtml).join('') : `<div class="tarea-ok">${ico('ok')} Nada pendiente: sin caducidades ni incidencias sin asignar.</div>`}</div>`)}</div>
+    <div class="dia-eq">${diaGrupo('gEquipo', 'Tu equipo', equipoHtml())}</div>
+    <div class="dia-cb">${diaGrupo('gSeg', 'Seguimiento', pilotoHtml() + `
     <section class="dsec" id="secNov">
       <div class="dsh"><h2>Novedades</h2><small>${nv.length ? `<b class="dia-nv">${nv.length} sin ver</b> · ` : ''}${evHoy} hoy</small>
         <span class="seg mini">${[['nv', 'Sin ver'], ['hoy', 'Hoy'], ['all', 'Todo']].map(([v, l]) => `<button class="segb${novFiltro === v ? ' on' : ''}" onclick="novFiltro='${v}';renderDia()">${l}</button>`).join('')}</span>
@@ -862,7 +880,7 @@ function renderDia(force) {
       ${Object.keys(porTipo).length > 1 ? `<div class="nov-tipos">${Object.keys(NOV_TIPOS).filter(t => porTipo[t]).map(t => `<button class="nov-t${novTipo === t ? ' on' : ''}" aria-pressed="${novTipo === t}" onclick="novTipo=novTipo==='${t}'?'':'${t}';renderDia()"><b>${porTipo[t]}</b> ${NOV_TIPOS[t]}</button>`).join('')}</div>` : ''}
       ${feed.length ? `<ul class="feed">${feed.map(evLi).join('')}</ul>`
         : `<div class="dempty">${segSnap.start ? (novFiltro === 'nv' ? 'Todo visto.' + (ultimos.length ? ' Lo último de hoy:' : ' Despacho compara cada actualización de ATGO y te muestra aquí lo que cambie.') : 'Sin cambios en este periodo.') : 'Empezará a detectar cambios en la próxima actualización de ATGO.'}</div>${ultimos.length ? `<ul class="feed vistos">${ultimos.map(evLi).join('')}</ul>` : ''}`}
-    </section></div>
+    </section>`)}</div>
   </div>`;
   aplicarPliegues(root);
 }
@@ -889,6 +907,7 @@ function restoreBackup(file) {
       if (d && d.app === 'panel-despacho-perfiles') { importarPerfilesDatos(d); return; }   // archivo solo de perfiles (ajustes.js)
       if (!d || d.app !== 'panel-despacho') throw new Error('no es una copia de Despacho');
       const hechos = [];
+      if (d.riesgosVistos && typeof d.riesgosVistos === 'object') { riesgosVistos = { ...riesgosVistos, ...d.riesgosVistos }; lsSet(RIESGO_KEY, riesgosVistos); }
       if (d.asigRevisadas && typeof d.asigRevisadas === 'object') { asigRev = { ...asigRev, ...d.asigRevisadas }; lsSet(ASIG_KEY, asigRev); }
       if (d.notas && typeof d.notas === 'object') { notas = { ...notas, ...d.notas }; lsSet(NOTAS_KEY, notas); hechos.push(Object.keys(d.notas).length + ' notas'); }
       if (d.avisos && typeof d.avisos === 'object') { avisos = { ...avisos, ...d.avisos, on: avisos.on }; lsSet(AVI_KEY, avisos); }

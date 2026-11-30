@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.51.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.52.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.52.0', f: '2026-11-30', l: ['Mi día: cada columna (Ahora, Pendiente por tipo, Tu equipo, Seguimiento) y cada bloque se pliega pulsando su título; los botones de plegar y desplegar de arriba lo hacen con todo.', 'Riesgos: con ✓ marcas uno como visto y no vuelve a salir hasta mañana si sigue igual. También deja de contar en «Qué hacer ahora».'] },
   { v: '1.51.0', f: '2026-11-30', l: ['Mi día renovado: cifras del día arriba (visitas hechas, Sin asignar, Caducidades, Asignadas y Mañana) y tres columnas: Ahora, Tu equipo y Seguimiento.', 'Ahora: lo de tu zona por asignar con su ★ y un botón «Asignar a…» (con confirmación), y debajo los riesgos. Tu equipo: solo lo que pide atención y cómo va mañana. Seguimiento: el piloto y las novedades por tipo.', 'Las herramientas (Qué hacer ahora, Revisión de la mañana, Copiar resumen…) están todas en el menú lateral.'] },
   { v: '1.50.0', f: '2026-11-30', l: ['Sin asignar › Asignadas: lo que sale de «PENDIENTE ASIGNAR» ya no desaparece sin más. Ves a qué técnico y para qué día fue, si lo asignaste tú desde Despacho o se hizo en ATGO, y qué proponía el piloto. Hoy o 7 días, tu zona o todas, y ✓ para marcarlo revisado. Necesita el servidor.'] },
   { v: '1.49.1', f: '2026-11-30', l: ['Mi día aprovecha toda la pantalla: sin márgenes vacíos a los lados y los botones de herramientas repartidos a lo ancho.'] },
   { v: '1.49.0', f: '2026-11-30', l: ['Recomendación por cercanía: si un técnico ya tiene otra visita a menos de 25 km en los próximos 7 días, se le propone primero y para ese día («va a ALGECIRAS (10 km) el mié 2/12»). En Sin asignar, al elegirlo se pone esa fecha.', 'Menú lateral: «Solo iconos» ya no se abre al pasar el ratón. Si lo prefieres, en ⚙ › Apariencia está «Al pasar el ratón» (se abre tras medio segundo) o «Con texto».'] },
-  { v: '1.48.0', f: '2026-11-30', l: ['Menú lateral con solo iconos: se abre al pasar el ratón. En ⚙ › Apariencia o con »/« eliges dejarlo con texto.', 'Técnicos renovado: lista por zonas y ficha de cada técnico para cambiar nombre, zona, habilidades, baja y vacaciones, o quitarlo. Desde un DSP solo editas los tuyos; desde COORD, todos.', 'Novedades ya no repite como «Nuevo» lo que ya habías visto (al cambiar de perfil o si ATGO se salta tickets en una carga).', 'Las ventanas se cierran al pulsar fuera. «Hoy» lleva la fecha.', 'Piloto, fase 1 (modo sombra): el servidor propone técnico para Sin asignar sin asignar nada y mide cuánto acierta frente a lo que haces tú (⚙ › Servidor).'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -61,9 +61,10 @@ const ANTERIORES = [
   'Píldora «Servidor» en el menú lateral',
   '⚙ Ajustes en una ventana con secciones e interruptores',
   'Despacho en la tablet o sin extensión con los datos del servidor',
-  'Actuar en ATGO desde la tablet a través del servidor'
+  'Actuar en ATGO desde la tablet a través del servidor',
+  'Menú lateral con solo iconos, Técnicos renovado y piloto en modo sombra'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.47.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.48.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----

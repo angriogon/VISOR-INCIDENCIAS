@@ -4,13 +4,14 @@ Archivo de traspaso entre sesiones. Al empezar una sesión: «lee docs/ESTADO.md
 Máximo ~40 líneas: lo antiguo se resume o se borra (el detalle está en git y en `NOVEDADES` de `ajustes.js`).
 
 ## Versión actual
-- `sw.js` despacho-v1.51.0 = `APP_VERSION` (ajustes.js). `SYNC_VERSION` 1.42.4 (atgo-sync.js = app.js). App Android 1.1.0 (logo nuevo). Extensión 2.3.0: descarga la sincronización firmada (`tools/firmar-sync.mjs`; clave en `%USERPROFILE%\.despacho`, si se pierde hay que generar otra y reinstalar).
+- `sw.js` despacho-v1.52.0 = `APP_VERSION` (ajustes.js). `SYNC_VERSION` 1.42.4 (atgo-sync.js = app.js). App Android 1.1.0 (logo nuevo). Extensión 2.3.0: descarga la sincronización firmada (`tools/firmar-sync.mjs`; clave en `%USERPROFILE%\.despacho`, si se pierde hay que generar otra y reinstalar).
 - 1.35.0 (auditoría, lotes 1–5 y mejoras sin API; publicada el 2026-11-08): ver NOVEDADES. Nuevo `prioridades.js`.
   Control: `ctlPorDsp`, `CTL_EDADES`, vistas pron/esta, `revisarInformeAuto`. Nómina: `hab` y `vac[].p` ('m'/'t'). Incidencias: `tecCfg.vistaInc`.
   CSS: limpieza comprobada sin diferencias en 83.224 elementos; después, contraste AA y letra mínima de 11 px.
 - Publicación: `.github/workflows/pruebas.yml` publica solo si pasan las pruebas. Pages ya usa «GitHub Actions» como fuente.
 
 - Desarrollo en el servidor Ubuntu (`automation`, 2026-11-17): repo, claves en `~/.despacho` (comprobadas con las firmas publicadas), gh, Docker y Claude siempre abierto (`tools/sesion-permanente.sh`). Ya no hace falta el TL021A. Prueba de arranque: `NAVEGADOR=chromium` (docs/servidor-ubuntu.md).
+- 1.52.0: columnas y bloques de Mi día plegables (`diaGrupo`, `.dgrupo`, en `PLIEGUE_DEF` abiertas) y riesgos vistos hasta mañana (`RIESGO_KEY`, `riesgoVisto`/`riesgoMarcar`; por incidencia y peso; en la copia; también en Qué hacer ahora y su contador).
 - 1.51.0: Mi día como mesa de trabajo (dia.js: `diaCifrasHtml`, `ahoraLista`/`ahoraHtml`/`ahoraAsignar` por asignarLote, `equipoAvisos`/`equipoHtml`, `pilotoHtml`, `NOV_TIPOS`/`novTipo`). Diseño nuevo: `.herr` oculto y todas las herramientas en el menú lateral; 3/2/1 columnas.
 - 1.50.0: Sin asignar › Asignadas (`sinVista` 'asig', `asigCargar`/`asigHtml` en panel.js; revisadas en `ASIG_KEY`, en la copia) desde `/asignadas?dias=` del motor 0.4.2 (eventos XXX→técnico y bajas de la bolsa, con la propuesta de `sombra`).
 - 1.49.0: cercanía en `recomendar` (panel.js: `cercaDe`, `coordsDe`, `kmEntre`, `CERCA_KM` 25, `CERCA_DIAS` 7; coordenadas de `geoCache`, `precargarGeo` sitúa la población de las Sin asignar de tus zonas). Si va cerca otro día cuenta la carga de ese día; `sinSet` pone esa fecha. Menú lateral: `menuLateral` iconos (fijo, por defecto) · auto (`.abierto` tras 500 ms) · texto. Motor 0.4.1: la sombra conserva `dispatcher_geo_v1`.
