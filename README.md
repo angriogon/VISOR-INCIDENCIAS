@@ -71,7 +71,7 @@ Arriba, la fecha y cuántas cosas quedan pendientes (y cuántas urgentes).
 
 ### Sin asignar
 Visitas en PRESENCIAL que siguen en un operario comodín «PENDIENTE ASIGNAR». Van ordenadas por urgencia: primero las que caducan antes y después las más antiguas.
-- **Técnico recomendado ★:** el que ya tiene otra incidencia en esa sede (📍) o el de su zona con menos carga; cuenta a favor ir ya a esa población.
+- **Técnico recomendado ★:** el que ya tiene otra incidencia en esa sede (📍) o el de su zona con menos carga. Cuenta mucho que ya vaya **cerca**: otra visita suya en la misma población o a menos de 25 km en los próximos 7 días («va a ALGECIRAS (10 km) el mié 2/12»); entonces se le propone para ese día y, al elegirlo, se pone esa fecha. Las distancias salen de las ubicaciones que guarda el mapa.
 - **Misma sede con visita:** si otra incidencia de esa sede ya tiene fecha, el aviso 📍 muestra técnico y día (p. ej. «DSG · vie 20/11»). Un clic pone ese técnico y esa fecha; si al confirmar eliges otro día, lo avisa en ámbar.
 - Los técnicos de Cádiz hacen **apoyo** en Ceuta y los de Málaga en Melilla.
 - **Asignar en masivo:** marca varias, cada una con su técnico y fecha.
@@ -161,7 +161,7 @@ Ventana propia con las secciones a la izquierda; cada opción va en una fila con
 - **Despacho en la tablet, el móvil u otro PC (sin extensión):** abre la PWA en Chrome (⋮ › Añadir a pantalla de inicio), pon en ⚙ › Servidor la misma dirección y clave, y elige tu perfil. Las incidencias, Sin asignar, hilos y estados llegan del servidor cada 30 s (arriba sale «Desde el servidor»). También se puede comentar, cambiar el estado, asignar y crear incidencias: los cambios pasan por el servidor con tu usuario de ATGO, se confirman, se comprueban campo a campo y nunca se repiten solos. En el PC con la extensión manda su pestaña de ATGO; si deja de sincronizar 6 min, el servidor hace de respaldo.
 - **Avisos:** avisos de Windows y recordatorios del día (resumen matinal, técnico sin actividad, visitas sin cerrar, horas para marcar sin asignar olvidadas e informe de control en COORD).
 - **Apariencia:**
-  - **Menú lateral** (diseño nuevo): **Solo iconos** (se abre al pasar el ratón) o **Con texto**; también con el botón »/« de arriba del menú.
+  - **Menú lateral** (diseño nuevo): **Solo iconos** (no se abre solo; el nombre sale al dejar el ratón sobre el icono), **Al pasar el ratón** (se abre tras medio segundo encima) o **Con texto**. El botón »/« de arriba del menú cambia entre iconos y texto.
   - **Diseño nuevo (prueba):** menú lateral con las secciones y las herramientas del día, tonos claros, Mi día en dos columnas e Incidencias con cada línea sombreada del color de su estado.
   - **Tema** (como Windows, claro u oscuro), **color** (naranja, azul ATGO, verde, morado o grafito), **densidad** y **zoom** (100–150 %).
   - **Accesibilidad:** **modo accesible**, que activa de una vez el alto contraste, el foco visible, los botones grandes, los enlaces subrayados y quita las animaciones; cada opción se puede activar por separado y hay una letra de lectura fácil. Siempre activo: «Saltar al contenido», foco dentro de las ventanas y nombres para lectores de pantalla.

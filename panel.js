@@ -130,6 +130,32 @@ function sedeConfirmHtml(r, op) {
 // Recomendación: técnico de la zona (y de apoyo: Cádiz para Ceuta, Málaga para Melilla) con menos visitas ese día.
 // Si un técnico ya tiene abierta otra incidencia de la misma sede, va primero.
 function recExtra(x) { return (x.hab === false ? ' · sin esa habilidad' : '') + (x.parcial ? (x.parcial.p === 'm' ? ' · no está por la mañana' : ' · no está por la tarde') : ''); }
+// ---- Cercanía: otra visita del técnico a pocos km en los próximos días (p. ej. ya va a Algeciras y esta es de La Línea) ----
+// Usa las coordenadas guardadas por el mapa (población o dirección; precargarGeo sitúa también las de Sin asignar).
+// Sin coordenadas, cuenta solo la misma población. No pregunta nada en el momento: recomendar sigue siendo instantáneo.
+const CERCA_KM = 25, CERCA_DIAS = 7;
+function pobTexto(r) { return [r.poblacion, r.provincia].filter(x => x && x !== 'NULL').join(', '); }
+function coordsDe(r) { const p = pobTexto(r); return (p && geoCache[norm(p)]) || geoCache[norm(direccionMaps(r))] || null; }
+function kmEntre(a, b) {
+  const rad = x => x * Math.PI / 180, dLa = rad(b[0] - a[0]), dLo = rad(b[1] - a[1]);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLo / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));   // en línea recta
+}
+// La visita presencial del técnico más cercana (≤ CERCA_KM), de hoy a CERCA_DIAS días: { km, f: 'dd/mm/aaaa', pob }
+function cercaDe(op, r) {
+  const c = coordsDe(r), pob = poblacionDe(r), k = tkey(r), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const lim = hoy.getTime() + CERCA_DIAS * 86400000;
+  let mejor = null;
+  rows.forEach(x => {
+    if (x.operario !== op || !esPresencial(x) || tkey(x) === k) return;
+    const d = parseEs(x.fVisita); if (!d || d.getTime() < hoy.getTime() || d.getTime() >= lim) return;
+    const cx = c && coordsDe(x), km = pob && poblacionDe(x) === pob ? 0 : cx ? kmEntre(c, cx) : null;
+    if (km == null || km > CERCA_KM) return;
+    if (!mejor || km < mejor.km || (Math.round(km) === mejor.km && d < parseEs(mejor.f))) mejor = { km: Math.round(km), f: String(x.fVisita).slice(0, 10), pob: String(x.poblacion || '').trim() || poblacionDe(x) };
+  });
+  return mejor;
+}
+function cercaTexto(c) { if (!c) return ''; const f = fechaCorta(isoHoy(parseEs(c.f))); return `va a ${c.pob}${c.km ? ' (' + c.km + ' km)' : ''} ${f === 'hoy' ? 'hoy' : 'el ' + f}`; }
 function recomendar(r, fecha) {
   const z = zonaPool(r), zona = ZONAS_BASE.find(x => x.nombre === z);
   if (!zona) return null;
@@ -138,8 +164,13 @@ function recomendar(r, fecha) {
     const vis = rows.filter(x => esPresencial(x) && x.fVisita === f && x.operario === op && tkey(x) !== tkey(r));
     const abiertas = rows.filter(x => x.operario === op).length;
     const juntos = pob ? vis.filter(x => poblacionDe(x) === pob).length : 0;
-    const apoyo = !zona.ops.includes(op), sede = ms[op] || 0, hab = habilidadOk(op, r), parcial = ausenciaParcial(op, fecha);
-    return { op, carga: vis.length, min: cargaMin(op, f), abiertas, juntos, apoyo, sede, hab, parcial, score: vis.length - (juntos ? 1.5 : 0) - (sede ? 3 : 0) + (apoyo ? 0.5 : 0) + (hab === false ? 2 : 0) + (parcial ? 0.75 : 0) + abiertas / 100 };
+    const apoyo = !zona.ops.includes(op), sede = ms[op] || 0, hab = habilidadOk(op, r), parcial = ausenciaParcial(op, fecha), cerca = cercaDe(op, r);
+    // Si ya va cerca otro día, se le propone ese día: cuenta la carga de ese día, no la de hoy.
+    // Cercanía (misma población ese día, o ≤ 10 km): −3, como la misma sede; hasta CERCA_KM: −2
+    const cargaRef = cerca && cerca.f !== f ? rows.filter(x => esPresencial(x) && x.fVisita === cerca.f && x.operario === op && tkey(x) !== tkey(r)).length : vis.length;
+    const prox = cerca ? (cerca.km <= 10 ? 3 : 2) : juntos ? 3 : 0;
+    return { op, carga: vis.length, min: cargaMin(op, f), abiertas, juntos, apoyo, sede, hab, parcial, cerca,
+      score: cargaRef - prox - (sede ? 3 : 0) + (apoyo ? 0.5 : 0) + (hab === false ? 2 : 0) + (parcial ? 0.75 : 0) + abiertas / 100 };
   }).sort((a, b) => a.score - b.score || a.min - b.min || opIndex(a.op) - opIndex(b.op));
 }
 // Elección de cada fila (técnico, fecha, marcada): se conserva aunque ATGO refresque la lista cada 2 min
@@ -147,6 +178,11 @@ let sinElec = {};
 function sinSet(k, campo, v) {
   const e = sinElec[k] = sinElec[k] || {};
   e[campo] = v;
+  // Técnico que ya va cerca otro día: se propone ese día (se puede cambiar)
+  if (campo === 'op' && v && !e.f) {
+    const r = ticketDe(k), x = r && (recomendar(r, new Date()) || []).find(y => y.op === v);
+    if (x && x.cerca && !x.sede) { e.f = isoHoy(parseEs(x.cerca.f)); const fi = document.getElementById('sa-f-' + k); if (fi) fi.value = e.f; toast(`${v} ${cercaTexto(x.cerca)}: se propone ese día`); }
+  }
   // Elegir técnico o fecha marca la fila, siempre que tenga técnico
   if (campo !== 'on') { const sel = document.getElementById('sa-op-' + k); e.on = !!(e.op || (sel && sel.value)); }
   const ck = document.getElementById('sa-ck-' + k); if (ck) { ck.checked = !!e.on; const row = ck.closest('.sa-row'); if (row) row.classList.toggle('marcada', !!e.on); }
@@ -172,7 +208,7 @@ function sinMarcarTodas(si) {
 function opcionesCortas(rec, elegido, vacia) {
   const l = [...new Set([...(rec || []).map(x => x.op), ...(elegido ? [elegido] : [])])];
   const recOp = Object.fromEntries((rec || []).map((x, i) => [x.op, { ...x, i }]));
-  const lab = op => { const x = recOp[op]; return x ? `${x.i === 0 ? '★ ' : ''}${op} · ${x.sede ? 'misma sede' : x.carga ? plural(x.carga, 'visita') : 'libre'}${x.apoyo ? ' · apoyo' : ''}${recExtra(x)}` : op; };
+  const lab = op => { const x = recOp[op]; return x ? `${x.i === 0 ? '★ ' : ''}${op} · ${x.sede ? 'misma sede' : x.cerca ? cercaTexto(x.cerca) : x.carga ? plural(x.carga, 'visita') : 'libre'}${x.apoyo ? ' · apoyo' : ''}${recExtra(x)}` : op; };
   return (vacia ? `<option value=""${elegido ? '' : ' selected'}>${esc(typeof vacia === 'string' ? vacia : 'Elige técnico…')}</option>` : '') +
     l.map(op => `<option value="${esc(op)}"${op === elegido ? ' selected' : ''}>${esc(lab(op))}</option>`).join('') + '<option value="" disabled>— más técnicos al abrir —</option>';
 }
@@ -186,7 +222,7 @@ function completarSelect(sel) {
 function opcionesTecnico(rec, elegido, vacia) {
   rec = rec || [];
   const recOp = Object.fromEntries(rec.map((x, i) => [x.op, { ...x, i }]));
-  const lab = op => { const x = recOp[op]; return x ? `${x.i === 0 ? '★ ' : ''}${op} · ${x.sede ? 'misma sede' : x.carga ? plural(x.carga, 'visita') : 'libre'}${x.apoyo ? ' · apoyo' : ''}${recExtra(x)}` : op; };
+  const lab = op => { const x = recOp[op]; return x ? `${x.i === 0 ? '★ ' : ''}${op} · ${x.sede ? 'misma sede' : x.cerca ? cercaTexto(x.cerca) : x.carga ? plural(x.carga, 'visita') : 'libre'}${x.apoyo ? ' · apoyo' : ''}${recExtra(x)}` : op; };
   const vistos = new Set();
   const grupo = (titulo, ops) => {
     const l = ops.filter(op => !vistos.has(op) && (!noDisponible(op) || op === elegido)); l.forEach(op => vistos.add(op));   // los de baja o de vacaciones no se proponen
@@ -752,9 +788,12 @@ async function precargarGeo() {
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const lim = hoy.getTime() + 7 * 86400000;
   const l = rows.filter(r => { if (!esPresencial(r)) return false; const d = parseEs(r.fVisita); return d && d.getTime() >= hoy.getTime() && d.getTime() < lim; }).filter(r => !situadoYa(r));
-  if (!l.length) return;
+  // Para la cercanía (recomendar): la población de las de Sin asignar de tus zonas
+  const pobs = [...new Set(poolRows.filter(esMiZonaPool).map(pobTexto))].filter(p => p && !(norm(p) in geoCache));
+  if (!l.length && !pobs.length) return;
   geoPrecargando = true;
   try {
+    for (const p of pobs) { if (geoPrecargadas >= 150 || document.getElementById('mapa')) break; await geocodificar(p); geoPrecargadas++; }
     for (const r of l) {
       if (geoPrecargadas >= 150 || document.getElementById('mapa')) break;
       await situar(r); geoPrecargadas++;

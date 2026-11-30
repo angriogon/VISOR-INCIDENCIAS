@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.4.0';
+const MOTOR_VERSION = '0.4.1';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -360,7 +360,8 @@ async function abrirSombra(perfiles) {
   sombraPerfiles = perfiles; sombraAbierta = Date.now(); sombraUltima = 0;
   await sombra.goto(SOMBRA_APP + 'vacia');
   await sombra.evaluate(([perf, cfg]) => {
-    localStorage.clear();
+    const geo = localStorage.getItem('dispatcher_geo_v1');   // las coordenadas (cercanía) se conservan: no se vuelven a pedir
+    localStorage.clear(); if (geo) localStorage.setItem('dispatcher_geo_v1', geo);
     localStorage.setItem('dispatcher_perfiles_v1', perf); localStorage.setItem('dispatcher_preferencias_v1', cfg);
     localStorage.setItem('dispatcher_bienvenida_v1', '1'); localStorage.setItem('dispatcher_version_vista_v1', '9.9.9');
   }, [perfiles, JSON.stringify({ srvUrl: 'http://127.0.0.1:' + PUERTO, srvClave: claveSombra, perfilAuto: false })]);

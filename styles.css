@@ -1200,26 +1200,27 @@ html.dn .line.ln-color[data-key]:hover,html.dn .vh.ln-color:hover{background:col
 .dn-fijar{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--ink-faint);cursor:pointer}
 .dn-fijar:hover{background:var(--panel2);color:var(--ink)}
 .dn-fijar .ico{width:16px;height:16px}
-/* Solo iconos (html.dn-mini): 68 px; al pasar el ratón o con el foco dentro se abre encima del contenido */
+/* Solo iconos (html.dn-mini): 68 px. Con «al pasar el ratón» (dn-auto) se abre encima del contenido: .abierto lo pone
+   ajustes.js tras medio segundo con el ratón encima, o con el foco dentro. El texto se oculta solo a la vista (lectores de pantalla sí lo leen). */
 @media (min-width:901px){
   html.dn.dn-mini body{padding-left:68px}
-  html.dn.dn-mini .dn-side{width:68px;padding:18px 10px 14px;overflow-x:hidden;transition:width .16s ease .12s,box-shadow .16s ease .12s;z-index:30}
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-txt,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-g,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-fijar,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-bar,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-ver{display:none}
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-g + *{margin-top:10px}
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-marca{padding:2px 8px 12px}
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .tab,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-b{position:relative;justify-content:center;padding:10px 0}
-  /* contadores: un punto con el número encima del icono */
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .tab .tbadge,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-b i{position:absolute;top:2px;right:4px;margin:0;min-width:16px;padding:0 4px;font-size:10px;line-height:16px}
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-est,
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-vis{justify-content:center;padding:10px 0;display:flex}
-  html.dn.dn-mini .dn-side:not(:hover):not(:focus-within) .dn-vis b{font-size:11px}
-  html.dn.dn-mini .dn-side:hover,html.dn.dn-mini .dn-side:focus-within{width:244px;padding:18px 14px 14px;box-shadow:8px 0 30px rgba(20,30,50,.14)}
+  html.dn.dn-mini .dn-side{width:68px;padding:18px 10px 14px;overflow-x:hidden;transition:width .16s ease,box-shadow .16s ease;z-index:30}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-g,
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-bar,
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-ver{display:none}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-g + *{margin-top:10px}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-marca{flex-direction:column;gap:8px;padding:2px 0 8px}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-fijar{margin:0}
+  html.dn.dn-mini .dn-side:not(.abierto) .tab,
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-b{position:relative;justify-content:center;padding:10px 0}
+  /* contadores: un globito con el número encima del icono */
+  html.dn.dn-mini .dn-side:not(.abierto) .tab .tbadge,
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-b i{position:absolute;top:2px;right:4px;margin:0;min-width:16px;padding:0 4px;font-size:10px;line-height:16px}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-est,
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-vis{justify-content:center;padding:10px 0;display:flex}
+  html.dn.dn-mini .dn-side:not(.abierto) .dn-vis b{font-size:11px}
+  html.dn.dn-mini .dn-side.abierto{width:244px;padding:18px 14px 14px;box-shadow:8px 0 30px rgba(20,30,50,.14)}
 }
 @media (min-width:901px) and (prefers-reduced-motion:reduce){ html.dn.dn-mini .dn-side{transition:none} }
 @media (max-width:900px){ .dn-fijar{display:none} }

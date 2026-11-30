@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.48.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.49.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.49.0', f: '2026-11-30', l: ['Recomendación por cercanía: si un técnico ya tiene otra visita a menos de 25 km en los próximos 7 días, se le propone primero y para ese día («va a ALGECIRAS (10 km) el mié 2/12»). En Sin asignar, al elegirlo se pone esa fecha.', 'Menú lateral: «Solo iconos» ya no se abre al pasar el ratón. Si lo prefieres, en ⚙ › Apariencia está «Al pasar el ratón» (se abre tras medio segundo) o «Con texto».'] },
   { v: '1.48.0', f: '2026-11-30', l: ['Menú lateral con solo iconos: se abre al pasar el ratón. En ⚙ › Apariencia o con »/« eliges dejarlo con texto.', 'Técnicos renovado: lista por zonas y ficha de cada técnico para cambiar nombre, zona, habilidades, baja y vacaciones, o quitarlo. Desde un DSP solo editas los tuyos; desde COORD, todos.', 'Novedades ya no repite como «Nuevo» lo que ya habías visto (al cambiar de perfil o si ATGO se salta tickets en una carga).', 'Las ventanas se cierran al pulsar fuera. «Hoy» lleva la fecha.', 'Piloto, fase 1 (modo sombra): el servidor propone técnico para Sin asignar sin asignar nada y mide cuánto acierta frente a lo que haces tú (⚙ › Servidor).'] },
   { v: '1.47.0', f: '2026-11-25', l: ['Tablet y equipos sin extensión: ya se puede actuar en ATGO a través del servidor (comentar, cambiar estado, asignar, asignar varias, rellenar el día y nueva incidencia). Igual que en el PC: confirmas, se comprueba campo a campo y nunca se repite solo. La respuesta llega en unos segundos.'] },
   { v: '1.46.0', f: '2026-11-25', l: ['Despacho en la tablet, el móvil o cualquier PC sin la extensión: si pones en ⚙ › Servidor la dirección y la clave, las incidencias, Sin asignar, hilos y estados llegan de tu servidor cada 30 s. Arriba sale «Desde el servidor · hora».', 'Es solo lectura: comentar, cambiar estado y asignar siguen necesitando el PC con ATGO abierto. En el PC con la extensión no cambia nada; si su pestaña de ATGO deja de sincronizar 6 min, entra el servidor de respaldo.'] },
   { v: '1.45.0', f: '2026-11-25', l: ['⚙ Ajustes renovado: ventana propia con las secciones a la izquierda (Conexión, Servidor, Avisos, Apariencia, Equipo, Festivos, WhatsApp y Datos) y cada opción en una fila con su explicación e interruptor. Los recordatorios del día pasan a Avisos; perfiles y técnicos, a Equipo. Se cierra con ✕, Escape o pulsando fuera.', 'Servidor: con el acceso a ATGO ya guardado solo sale «Guardado en el servidor ✓» y un botón Cambiar. No hace falta volver a iniciar sesión.'] },
-  { v: '1.44.0', f: '2026-11-25', l: ['Menú lateral: debajo de «ATGO conectado» (la pestaña de este equipo) sale «Servidor» con su propio color: verde al día, ámbar cargando, rojo sin conexión o sin sesión. Pulsándolo se abre ⚙ › Servidor.', '⚙ › Servidor pide también la Instancia de ATGO.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -57,9 +57,10 @@ const ANTERIORES = [
   'Comentario y estado en un solo envío y logo nuevo',
   'Caducidades y avisos solo de los estados presenciales',
   'Mi día sin «Hoy en directo»',
-  'Piloto automático, fase 0: motor del servidor con ATGO abierto día y noche'
+  'Piloto automático, fase 0: motor del servidor con ATGO abierto día y noche',
+  'Píldora «Servidor» en el menú lateral'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.43.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.44.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
@@ -390,13 +391,21 @@ const DN_TABS = { tabCtl: 'alerta', tabDia: 'casa', tabSin: 'bandeja', tabInc: '
 function disenoNuevo(on) {
   const h = document.documentElement, tabs = document.querySelector('.tabs');
   h.classList.toggle('dn', on);
-  h.classList.toggle('dn-mini', on && tecCfg.menuLateral !== 'texto');   // solo iconos: se abre al pasar el ratón
+  // Menú lateral: 'iconos' (por defecto, no se abre solo) · 'auto' (se abre al dejar el ratón encima) · 'texto'
+  const modo = ['auto', 'texto'].includes(tecCfg.menuLateral) ? tecCfg.menuLateral : 'iconos';
+  h.classList.toggle('dn-mini', on && modo !== 'texto'); h.classList.toggle('dn-auto', on && modo === 'auto');
   let side = document.getElementById('dnSide');
   if (!on) { if (side) { document.querySelector('header').prepend(tabs); side.remove(); } return; }
   if (!side) {
     side = document.createElement('aside'); side.id = 'dnSide'; side.className = 'dn-side'; side.setAttribute('aria-label', 'Menú');
     side.innerHTML = `<div class="dn-marca"><span class="dn-logo">D</span><b class="dn-txt">Despacho</b><button class="dn-fijar" id="dnFijar" onclick="dnFijar()"></button></div><div class="dn-g">Trabajo</div><div class="dn-tabs"></div><div class="dn-g">Herramientas</div><nav class="dn-herr" id="dnHerr" aria-label="Herramientas del día"></nav><div class="dn-pie" id="dnPie"></div>`;
     document.body.prepend(side);
+    // «Al pasar el ratón»: se abre tras medio segundo encima (no al cruzarlo de paso) y se cierra al salir
+    let t = null;
+    side.addEventListener('mouseenter', () => { if (!h.classList.contains('dn-auto')) return; clearTimeout(t); t = setTimeout(() => side.classList.add('abierto'), 500); });
+    side.addEventListener('mouseleave', () => { clearTimeout(t); if (!side.querySelector(':focus-visible')) side.classList.remove('abierto'); });   // tras un clic también se cierra
+    side.addEventListener('focusin', e => { if (h.classList.contains('dn-auto') && e.target.matches(':focus-visible')) side.classList.add('abierto'); });
+    side.addEventListener('focusout', () => setTimeout(() => { if (!side.contains(document.activeElement) && !side.matches(':hover')) side.classList.remove('abierto'); }, 0));
     side.querySelector('.dn-tabs').appendChild(tabs);
     Object.entries(DN_TABS).forEach(([id, i]) => {
       const b = document.getElementById(id); if (!b || b.querySelector('.dn-ico')) return;
@@ -404,8 +413,9 @@ function disenoNuevo(on) {
       b.insertAdjacentHTML('afterbegin', `<span class="dn-ico" aria-hidden="true">${ico(i)}</span>`);
     });
   }
+  side.classList.remove('abierto');
   const fj = document.getElementById('dnFijar'), mini = h.classList.contains('dn-mini');
-  if (fj) { fj.innerHTML = ico(mini ? 'fijar' : 'plegar'); fj.title = mini ? 'Dejar el menú abierto con texto' : 'Solo iconos (se abre al pasar el ratón)'; fj.setAttribute('aria-label', fj.title); }
+  if (fj) { fj.innerHTML = ico(mini ? 'fijar' : 'plegar'); fj.title = mini ? 'Mostrar el menú con texto' : 'Solo iconos'; fj.setAttribute('aria-label', fj.title); }
   dnMenu();
 }
 function dnMenu() {
@@ -416,7 +426,7 @@ function dnMenu() {
   const hechas = ru.filter(x => x.st === 'd' || x.st === 't').length;
   pie.innerHTML = `<div class="dn-est${ok ? ' ok' : ''}" title="La pestaña de ATGO de este equipo: de ella salen los datos de Despacho"><i></i><span class="dn-txt">${ok ? 'ATGO conectado' : rows.length ? 'Datos de Excel' : 'Sin datos de ATGO'}</span></div>${srvPildora()}${ru.length ? `<div class="dn-vis" title="Visitas de hoy: ${hechas} de ${ru.length}"><span class="dn-txt">Visitas de hoy</span><b>${hechas}<span class="dn-txt"> de ${ru.length}</span></b><span class="dn-bar"><i style="width:${Math.round(hechas * 100 / ru.length)}%"></i></span></div>` : ''}<div class="dn-ver">Despacho ${esc(APP_VERSION)}</div>`;
 }
-function dnFijar() { tecCfg.menuLateral = tecCfg.menuLateral === 'texto' ? 'iconos' : 'texto'; saveTec(); disenoNuevo(true); }
+function dnFijar() { tecCfg.menuLateral = tecCfg.menuLateral === 'texto' ? 'iconos' : 'texto'; saveTec(); disenoNuevo(true); if (document.activeElement) document.activeElement.blur(); }
 function setPref(k, v) { tecCfg[k] = v; if (k === 'densidad') delete tecCfg.densa; saveTec(); aplicarApariencia(); renderCfg(); }
 
 // ---- Accesibilidad que va siempre: nombres para botones de icono, foco en ventanas y vuelta al cerrarlas ----
@@ -525,7 +535,7 @@ function renderCfg() {
   } else if (cfgTab === 'apa') {
     const a = accCfg(), on = accActivo(), seg = (k, ops, cur) => `<span class="seg mini" role="group">${ops.map(([v, l]) => `<button class="segb${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="event.stopPropagation();${k.replace('@', String(v))}">${l}</button>`).join('')}</span>`;
     h = cfgCard('', cfgIt('Diseño nuevo (prueba)', 'Menú lateral, tonos claros, Mi día en dos columnas y líneas de Incidencias sombreadas con el color de su estado.', cfgSw(!!tecCfg.disenoNuevo, "setPref('disenoNuevo',this.checked)", 'Diseño nuevo')) +
-        (tecCfg.disenoNuevo ? cfgIt('Menú lateral', 'Solo iconos deja más sitio: se abre al pasar el ratón.', seg("setPref('menuLateral','@')", [['iconos', 'Solo iconos'], ['texto', 'Con texto']], tecCfg.menuLateral === 'texto' ? 'texto' : 'iconos')) : '') +
+        (tecCfg.disenoNuevo ? cfgIt('Menú lateral', 'Solo iconos deja más sitio (pasa el ratón por un icono para ver su nombre). «Al pasar el ratón» lo abre si lo dejas medio segundo encima.', seg("setPref('menuLateral','@')", [['iconos', 'Solo iconos'], ['auto', 'Al pasar el ratón'], ['texto', 'Con texto']], ['auto', 'texto'].includes(tecCfg.menuLateral) ? tecCfg.menuLateral : 'iconos')) : '') +
         cfgIt('Tema', '', seg("setPref('tema','@')", [['auto', 'Como Windows'], ['light', 'Claro'], ['dark', 'Oscuro']], tecCfg.tema || 'auto')) +
         cfgIt('Color', '', '', 'col') + cfgPad(`<div class="acentos" role="group" aria-label="Color de la aplicación">${ACENTOS.map(([v, l, c]) => `<button class="acento-b${(tecCfg.acento || '') === v ? ' on' : ''}" aria-pressed="${(tecCfg.acento || '') === v}" onclick="event.stopPropagation();setPref('acento','${v}')"><i style="background:${c}"></i>${l}</button>`).join('')}</div>`)) +
       cfgCard('Tamaño', cfgIt('Densidad', 'Espacio entre filas y letra.', seg("setPref('densidad','@')", [['compacta', 'Compacto'], ['normal', 'Normal'], ['amplia', 'Amplio']], densidad())) +

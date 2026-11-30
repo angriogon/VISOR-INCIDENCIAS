@@ -83,8 +83,8 @@ vm.runInContext([
   extraer(app, 'function zonaOps('), extraer(app, 'function zonaDe('), extraer(app, 'function opIndex('), extraer(app, 'function esPresencial('), extraer(app, 'function horaMin('), extraer(app, 'function sortByHora('), extraer(app, 'function ddmmyyyy('),
   extraer(dia, 'function tkey('), extraer(dia, 'const ESTADOS_CIERRE'), extraer(dia, 'function esCierre('),
   extraer(herr, 'const PROV_ZONA'), extraer(herr, 'const PROV_RE'), extraer(herr, 'function zonaTicket('), extraer(herr, 'function poblacionDe('),
-  extraer(panel, 'const POOL_ZONA'), extraer(herr, 'function zonaDeTexto('), extraer(panel, 'function zonaComodin('), extraer(panel, 'function zonaPool('), extraer(panel, 'function sedeKey('), extraer(panel, 'function mismaSede('), extraer(panel, 'function recomendar('), extraer(panel, 'function mismoSitio('), extraer(panel, 'function conflictosSede('), extraer(panel, 'function conflictos('), extraer(panel, 'function fmtMin('),
-  "function habilidadOk() { return null; } function ausenciaParcial() { return null; } let rows = [], poolOpsDesc = {}, duracionFija = {}; const JORNADA_MIN = 480; const tecCfg = {}; function cargaMin() { return 0; } function estimarMin(r) { return duracionFija[r.key] || null; } let bajasPrueba = []; function enBaja(op) { return bajasPrueba.includes(op); } function noDisponible(op) { return enBaja(op); }"
+  extraer(panel, 'const POOL_ZONA'), extraer(herr, 'function zonaDeTexto('), extraer(panel, 'function zonaComodin('), extraer(panel, 'function zonaPool('), extraer(panel, 'function sedeKey('), extraer(panel, 'function mismaSede('), extraer(dia, 'function parseEs('), extraer(panel, 'const CERCA_KM'), extraer(panel, 'function pobTexto('), extraer(panel, 'function coordsDe('), extraer(panel, 'function kmEntre('), extraer(panel, 'function cercaDe('), extraer(panel, 'function recomendar('), extraer(panel, 'function mismoSitio('), extraer(panel, 'function conflictosSede('), extraer(panel, 'function conflictos('), extraer(panel, 'function fmtMin('),
+  "let geoCache = {}; function direccionMaps(r) { return r.domicilio || ''; } function habilidadOk() { return null; } function ausenciaParcial() { return null; } let rows = [], poolOpsDesc = {}, duracionFija = {}; const JORNADA_MIN = 480; const tecCfg = {}; function cargaMin() { return 0; } function estimarMin(r) { return duracionFija[r.key] || null; } let bajasPrueba = []; function enBaja(op) { return bajasPrueba.includes(op); } function noDisponible(op) { return enBaja(op); }"
 ].join('\n'), cr);
 const T = (key, op, sede, extra) => ({ key, num: key.replace(/\//g, ''), operario: op, estado: 'PRESENCIAL', descSede: sede, descCliente: 'CARREFOUR', provincia: 'CEUTA', poblacion: 'CEUTA', fVisita: '', ...(extra || {}) });
 vm.runInContext('rows = ' + JSON.stringify([T('1/00/1', 'EACL', '4416-Ceuta-Hiper'), T('1/00/2', 'JIFC', 'Otra sede')]), cr);
@@ -110,6 +110,16 @@ igual('provincia: zonas de DSP2–DSP5', [zt('Murcia'), zt('ALICANTE'), zt('Cast
   ['MURCIA', 'ALICANTE', 'VALENCIA/CASTELLÓN', 'CATALUÑA', 'MADRID', 'CIUDAD REAL', 'CASTILLA Y LEÓN', 'ARAGÓN', 'GALICIA', 'ASTURIAS/CANTABRIA', 'NORTE', 'BALEARES', 'PORTUGAL']);
 igual('provincia: palabra completa ("asesoría" no es Soria)', zt('', '', 'C/ Asesoría Fiscal 3'), null);
 igual('provincia: Andalucía sigue igual', [zt('SEVILLA'), zt('', 'Palma del Condado, HUELVA')], ['SEVILLA/HUELVA', 'SEVILLA/HUELVA']);
+// Cercanía: EACL ya va a Algeciras pasado mañana; una de La Línea (≈ 10 km) se le propone a él y para ese día
+{ const d = new Date(); d.setDate(d.getDate() + 2); const f = vm.runInContext(`ddmmyyyy(new Date(${d.getTime()}))`, cr), antes = vm.runInContext('JSON.stringify(rows)', cr);
+  vm.runInContext(`geoCache = { [norm('ALGECIRAS, CADIZ')]: [36.1408, -5.4562], [norm('LA LINEA DE LA CONCEPCION, CADIZ')]: [36.1680, -5.3480] };
+    rows = ${JSON.stringify([T('1/00/20', 'EACL', 'Sede Algeciras', { provincia: 'CADIZ', poblacion: 'ALGECIRAS', fVisita: 'FECHA' })]).replace('FECHA', f)};`, cr);
+  const linea = T('1/00/21', 'XXX-CA', 'Sede La Línea', { provincia: 'CADIZ', poblacion: 'LA LINEA DE LA CONCEPCION' });
+  const rc = cr.recomendar(linea, new Date());
+  igual('cercanía: propone al que ya va cerca otro día', rc[0].op + ' ' + (rc[0].cerca && rc[0].cerca.km) + ' km ' + (rc[0].cerca && rc[0].cerca.f), 'EACL 10 km ' + f);
+  vm.runInContext('geoCache = {}', cr);
+  igual('cercanía: sin coordenadas no inventa nada', cr.recomendar(linea, new Date()).find(x => x.op === 'EACL').cerca, null);
+  vm.runInContext('rows = ' + antes, cr); }
 igual('recomendado: Murcia propone a sus técnicos', cr.recomendar(T('1/00/7', 'XXX-MU', 'Tienda Murcia', { provincia: 'MURCIA', poblacion: 'MURCIA' }), new Date(2026, 9, 13, 12)).map(x => x.op).sort(), ['GAS', 'RUFB']);
 vm.runInContext("poolOpsDesc = { 'XXX-MU': 'PENDIENTE ASIGNAR MURCIA', 'XXX-RARO': 'PENDIENTE ASIGNAR' };", cr);
 igual('comodines: zona por el nombre en ATGO', [cr.zonaPool({ operario: 'XXX-MU', provincia: '' }), cr.zonaComodin('XXX-RARO'), cr.zonaPool({ operario: 'XXX-SVQ' })], ['MURCIA', null, 'SEVILLA/HUELVA']);

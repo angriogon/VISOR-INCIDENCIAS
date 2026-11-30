@@ -224,7 +224,7 @@ function zonaTicket(r) {
   return z === 'DISPATCHER' || z === 'SIN ZONA' ? null : z;
 }
 function poblacionDe(r) { return norm(r.poblacion || String(r.domicilio || '').split(',').pop()); }
-// Mismo cálculo que Sin asignar (recomendar, panel.js): misma sede, menos visitas ese día, misma población, apoyo al final
+// Mismo cálculo que Sin asignar (recomendar, panel.js): misma sede, menos visitas ese día, misma población o cerca otro día, apoyo al final
 function sugerirTecnico(r, fecha) {
   const lista = recomendar(r, fecha);
   return lista && lista.length ? { zona: zonaPool(r), fecha, lista } : null;
@@ -239,7 +239,7 @@ function sugerenciaHtml(r) {
   return `<div class="dw-sec">
     <div class="dw-h">Técnico sugerido <small>${esc(s.zona)} · ${esc(diaLargo(fecha))}</small>
       <span class="seg mini" style="float:right">${[['hoy', 'Hoy'], ['man', 'Próximo laborable']].map(([v, l]) => `<button class="segb${sugDia === v ? ' on' : ''}" onclick="sugDia='${v}';renderFicha()">${l}</button>`).join('')}</span></div>
-    <ul class="sug">${s.lista.slice(0, 3).map((x, i) => `<li${i === 0 ? ' class="best"' : ''}><b>${esc(x.op)}</b><span>${x.carga ? plural(x.carga, 'visita') : 'libre'}${x.sede ? ' · ya tiene otra en esta sede' : ''}${x.juntos ? ` · ya va a ${esc(pob)}` : ''}${x.apoyo ? ' · apoyo' : ''}${x.op === cleanInitials(r.operario) ? ' · asignado ahora' : ''}</span>${puedePlanificar() && x.op !== cleanInitials(r.operario) ? `<button class="btn sm" style="margin-left:auto" onclick="preAsignar('${jsq(x.op)}')">Asignar</button>` : ''}</li>`).join('')}</ul>
+    <ul class="sug">${s.lista.slice(0, 3).map((x, i) => `<li${i === 0 ? ' class="best"' : ''}><b>${esc(x.op)}</b><span>${x.carga ? plural(x.carga, 'visita') : 'libre'}${x.sede ? ' · ya tiene otra en esta sede' : ''}${x.juntos ? ` · ya va a ${esc(pob)}` : x.cerca && !x.sede ? ' · ' + esc(cercaTexto(x.cerca)) : ''}${x.apoyo ? ' · apoyo' : ''}${x.op === cleanInitials(r.operario) ? ' · asignado ahora' : ''}</span>${puedePlanificar() && x.op !== cleanInitials(r.operario) ? `<button class="btn sm" style="margin-left:auto" onclick="preAsignar('${jsq(x.op)}')">Asignar</button>` : ''}</li>`).join('')}</ul>
     <div class="dw-empty">${puedePlanificar() ? '«Asignar» rellena «Planificar en ATGO»; nada se guarda hasta que lo confirmes.' : 'Solo es una sugerencia: conecta ATGO para poder asignarla desde aquí.'}</div>
   </div>`;
 }
