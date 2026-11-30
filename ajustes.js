@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.49.1';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.50.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.50.0', f: '2026-11-30', l: ['Sin asignar › Asignadas: lo que sale de «PENDIENTE ASIGNAR» ya no desaparece sin más. Ves a qué técnico y para qué día fue, si lo asignaste tú desde Despacho o se hizo en ATGO, y qué proponía el piloto. Hoy o 7 días, tu zona o todas, y ✓ para marcarlo revisado. Necesita el servidor.'] },
   { v: '1.49.1', f: '2026-11-30', l: ['Mi día aprovecha toda la pantalla: sin márgenes vacíos a los lados y los botones de herramientas repartidos a lo ancho.'] },
   { v: '1.49.0', f: '2026-11-30', l: ['Recomendación por cercanía: si un técnico ya tiene otra visita a menos de 25 km en los próximos 7 días, se le propone primero y para ese día («va a ALGECIRAS (10 km) el mié 2/12»). En Sin asignar, al elegirlo se pone esa fecha.', 'Menú lateral: «Solo iconos» ya no se abre al pasar el ratón. Si lo prefieres, en ⚙ › Apariencia está «Al pasar el ratón» (se abre tras medio segundo) o «Con texto».'] },
   { v: '1.48.0', f: '2026-11-30', l: ['Menú lateral con solo iconos: se abre al pasar el ratón. En ⚙ › Apariencia o con »/« eliges dejarlo con texto.', 'Técnicos renovado: lista por zonas y ficha de cada técnico para cambiar nombre, zona, habilidades, baja y vacaciones, o quitarlo. Desde un DSP solo editas los tuyos; desde COORD, todos.', 'Novedades ya no repite como «Nuevo» lo que ya habías visto (al cambiar de perfil o si ATGO se salta tickets en una carga).', 'Las ventanas se cierran al pulsar fuera. «Hoy» lleva la fecha.', 'Piloto, fase 1 (modo sombra): el servidor propone técnico para Sin asignar sin asignar nada y mide cuánto acierta frente a lo que haces tú (⚙ › Servidor).'] },
   { v: '1.47.0', f: '2026-11-25', l: ['Tablet y equipos sin extensión: ya se puede actuar en ATGO a través del servidor (comentar, cambiar estado, asignar, asignar varias, rellenar el día y nueva incidencia). Igual que en el PC: confirmas, se comprueba campo a campo y nunca se repite solo. La respuesta llega en unos segundos.'] },
-  { v: '1.46.0', f: '2026-11-25', l: ['Despacho en la tablet, el móvil o cualquier PC sin la extensión: si pones en ⚙ › Servidor la dirección y la clave, las incidencias, Sin asignar, hilos y estados llegan de tu servidor cada 30 s. Arriba sale «Desde el servidor · hora».', 'Es solo lectura: comentar, cambiar estado y asignar siguen necesitando el PC con ATGO abierto. En el PC con la extensión no cambia nada; si su pestaña de ATGO deja de sincronizar 6 min, entra el servidor de respaldo.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -59,9 +59,10 @@ const ANTERIORES = [
   'Mi día sin «Hoy en directo»',
   'Piloto automático, fase 0: motor del servidor con ATGO abierto día y noche',
   'Píldora «Servidor» en el menú lateral',
-  '⚙ Ajustes en una ventana con secciones e interruptores'
+  '⚙ Ajustes en una ventana con secciones e interruptores',
+  'Despacho en la tablet o sin extensión con los datos del servidor'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.45.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.46.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
@@ -610,6 +611,7 @@ async function srvRevisar(forzar) {
   srvPidiendo = true;
   try {
     srvUltimo = { ok: true, d: await srvPedir('/estado') };
+    if (!window.__despachoSombra) asigCargar();   // Sin asignar › Asignadas: el contador de sin revisar (como mucho cada minuto)
     // El servidor sincroniza los mismos técnicos que esta PWA (perfil activo)
     // y recibe tus perfiles y nómina (vacaciones, bajas, habilidades) para proponer como tú en el modo sombra
     if (source === 'atgo' && OPERARIOS.length && OPERARIOS.length <= 200) srvPedir('/config', { operarios: OPERARIOS, permitidos: TODOS_OPS, ...(window.__despachoSombra ? {} : { perfiles: perfilCfg }) }).catch(() => {});

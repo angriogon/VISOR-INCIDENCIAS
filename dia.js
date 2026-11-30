@@ -783,6 +783,7 @@ function restoreBackup(file) {
       if (d && d.app === 'panel-despacho-perfiles') { importarPerfilesDatos(d); return; }   // archivo solo de perfiles (ajustes.js)
       if (!d || d.app !== 'panel-despacho') throw new Error('no es una copia de Despacho');
       const hechos = [];
+      if (d.asigRevisadas && typeof d.asigRevisadas === 'object') { asigRev = { ...asigRev, ...d.asigRevisadas }; lsSet(ASIG_KEY, asigRev); }
       if (d.notas && typeof d.notas === 'object') { notas = { ...notas, ...d.notas }; lsSet(NOTAS_KEY, notas); hechos.push(Object.keys(d.notas).length + ' notas'); }
       if (d.avisos && typeof d.avisos === 'object') { avisos = { ...avisos, ...d.avisos, on: avisos.on }; lsSet(AVI_KEY, avisos); }
       if (d.tecnicos && typeof d.tecnicos === 'object') { tecCfg = { ...tecCfg, ...d.tecnicos, tel: { ...tecCfg.tel, ...(d.tecnicos.tel || {}) } }; saveTec(); hechos.push('teléfonos'); }

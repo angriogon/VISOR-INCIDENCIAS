@@ -271,15 +271,78 @@ function sinFila(r, enBuzon) {
       <button class="iconbtn sm" onclick="archivar('${jsq(k)}', ${enBuzon ? 'false' : 'true'})" title="${enBuzon ? 'Recuperar a pendientes' : 'Archivar en el buzón'}" aria-label="${enBuzon ? 'Recuperar' : 'Archivar'}">${enBuzon ? '↩' : '⤓'}</button></span>
   </div>`;
 }
+// ---- Sin asignar › Asignadas: lo que ha salido de «PENDIENTE ASIGNAR» (por ti, por otros o, en la fase 2, por el piloto),
+// para revisarlo. Viene del historial del servidor (/asignadas). Las revisadas se recuerdan en este equipo (ASIG_KEY).
+const ASIG_KEY = 'dispatcher_asig_revisadas_v1';
+let asigDatos = null, asigPidiendo = false, asigDias = 1, asigRev = lsGet(ASIG_KEY, {});
+async function asigCargar(forzar) {
+  if (asigPidiendo || typeof srvCfg !== 'function' || !srvCfg().url || !srvCfg().clave) return;
+  if (!forzar && asigDatos && asigDatos.dias === asigDias && Date.now() - asigDatos.t < 60000) return;
+  asigPidiendo = true;
+  try { const d = await srvPedir('/asignadas?dias=' + asigDias); asigDatos = { t: Date.now(), dias: d.dias, lista: d.lista || [], error: '' }; }
+  catch (e) { asigDatos = { t: Date.now(), dias: asigDias, lista: (asigDatos && asigDatos.lista) || [], error: e.message }; }
+  finally { asigPidiendo = false; }
+  if (document.getElementById('viewSin').style.display !== 'none') renderSin();
+}
+const asigId = x => x.key + '|' + x.at;
+function asigListas() {
+  const l = (asigDatos && asigDatos.lista) || [], hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const mias = l.filter(x => esMiZonaPool({ ...x, operario: x.pool }));
+  const vista = sinFiltro === 'mia' ? mias : l;
+  return { todas: l, mias, vista, pendHoy: mias.filter(x => x.at >= hoy.getTime() && !asigRev[asigId(x)]).length };
+}
+function asigRevisar(id, si) {
+  if (si) asigRev[id] = Date.now(); else delete asigRev[id];
+  Object.keys(asigRev).forEach(k => { if (Date.now() - asigRev[k] > 15 * 86400000) delete asigRev[k]; });
+  lsSet(ASIG_KEY, asigRev); renderSin();
+}
+function asigRevisarTodas() { asigListas().vista.forEach(x => { asigRev[asigId(x)] = Date.now(); }); lsSet(ASIG_KEY, asigRev); renderSin(); }
+// ¿Lo asignaste tú desde Despacho? (Mis cambios: asignación correcta de ese ticket en la última hora antes de verse en ATGO)
+function asigQuien(x) {
+  if (!x.op) return '';
+  const tuya = ediciones.some(e => e.key === x.key && e.ok && /asignar/.test(e.accion || '') && e.ts <= x.at + 60000 && x.at - e.ts < 3600000);
+  return tuya ? '<span class="as-q tu" title="Asignada desde Despacho">Tú · Despacho</span>' : '<span class="as-q" title="Asignada directamente en ATGO (por ti o por otra persona)">En ATGO</span>';
+}
+function asigProp(x) {
+  if (!x.op || !x.prop) return '';
+  if (!x.prop.length) return '<span class="as-p" title="El modo sombra no llegó a proponer nada (se asignó antes o no conoce la zona)">Piloto: sin propuesta</span>';
+  const i = x.prop.indexOf(x.op);
+  return i === 0 ? `<span class="as-p ok" title="El piloto proponía ${esc(x.prop.join(', '))}">Piloto ✓</span>` : i > 0 ? `<span class="as-p casi" title="El piloto proponía ${esc(x.prop.join(', '))}">Piloto: ${i + 1}.º</span>` : `<span class="as-p ko" title="El piloto proponía ${esc(x.prop.join(', '))}">Piloto: ${esc(x.prop[0])}</span>`;
+}
+function asigFila(x) {
+  const id = asigId(x), rev = !!asigRev[id], r = { ...x, operario: x.pool }, enLista = !!ticketDe(x.key);
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const cuandoTx = x.at >= hoy.getTime() ? hhmm(x.at) : new Date(x.at).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + ' ' + hhmm(x.at);
+  const fv = x.fVisita ? parseEs(x.fVisita) : null, lugar = [x.poblacion, x.provincia].filter(v => v && v !== 'NULL').join(', ');
+  return `<div class="as-row${rev ? ' rev' : ''}${esMiZonaPool(r) ? '' : ' otra'}">
+    <span class="as-h">${esc(cuandoTx)}</span>
+    <span class="sa-zona${esMiZonaPool(r) ? ' mia' : ''}">${esc(zonaPool(r))}</span>
+    <span class="as-tx">${enLista ? `<a href="#" onclick="openTicket('${jsq(x.key)}');return false"><b class="mono">${esc(String(x.num || x.key).slice(-6))}</b></a>` : `<b class="mono">${esc(String(x.num || x.key).slice(-6))}</b>`} · ${esc(x.descSede || '—')} · ${esc(lugar)}</span>
+    <span class="as-a">${x.op ? `→ <b>${esc(x.op)}</b>${fv ? ' · ' + esc(fechaCorta(isoHoy(fv))) + (x.desdeHora ? ' ' + esc(x.desdeHora) : '') : ' · sin fecha'}` : '<span class="dim">Salió de la lista: otro perfil o cerrada</span>'}</span>
+    <span class="as-m">${asigQuien(x)}${asigProp(x)}</span>
+    <button class="iconbtn sm as-ok${rev ? ' on' : ''}" onclick="asigRevisar('${jsq(id)}',${!rev})" title="${rev ? 'Quitar la marca de revisada' : 'Marcar como revisada'}" aria-pressed="${rev}">✓</button>
+  </div>`;
+}
+function asigHtml() {
+  if (typeof srvCfg !== 'function' || !srvCfg().url || !srvCfg().clave) return '<div class="empty"><h2>Necesita el servidor</h2><div>Esta lista sale del historial del servidor: pon su dirección y su clave en ⚙ › Servidor.</div></div>';
+  if (!asigDatos) { asigCargar(); return '<div class="empty">Cargando lo asignado…</div>'; }
+  const A = asigListas(), sinRev = A.vista.filter(x => !asigRev[asigId(x)]).length;
+  return `<div class="as-barra"><span class="seg mini">${[[1, 'Hoy'], [7, '7 días']].map(([v, l]) => `<button class="segb${asigDias === v ? ' on' : ''}" onclick="asigDias=${v};asigCargar(true)">${l}</button>`).join('')}</span>
+      <span class="dim">${plural(A.vista.length, 'incidencia')}${sinRev ? ' · ' + sinRev + ' sin revisar' : ''}${asigDatos.error ? ' · ' + esc(asigDatos.error) : ''}</span>
+      ${sinRev ? '<button class="btn sm" onclick="asigRevisarTodas()">Marcar todas revisadas</button>' : ''}</div>
+    ${A.vista.length ? `<div class="as-list">${A.vista.map(asigFila).join('')}</div>` : `<div class="empty">${sinFiltro === 'mia' && A.todas.length ? `<h2>Nada asignado en tu zona</h2><div>${plural(A.todas.length, 'incidencia')} en otras zonas.</div>` : 'Todavía no ha salido ninguna de Sin asignar en este periodo.'}</div>`}`;
+}
 function renderSin() {
   const root = document.getElementById('viewSin');
   const L = sinListas(true);
+  if (sinVista === 'asig') asigCargar();
+  const A = asigDatos ? asigListas() : null;
   const lista = sinVista === 'buzon' ? L.buzon : (sinFiltro === 'mia' ? L.mias : L.pend);
   root.innerHTML = `<div class="dia-top"><h1>Sin asignar</h1>
-      <div class="acts">${dspChipsHtml('renderSin()')}<span class="seg mini">${[['pend', `Pendientes · ${L.pend.length}`], ['buzon', `Buzón · ${L.buzon.length}`]].map(([v, l]) => `<button class="segb${sinVista === v ? ' on' : ''}" onclick="sinVista='${v}';renderSin()">${l}</button>`).join('')}</span>
-      ${sinVista === 'pend' ? `<span class="seg mini">${[['mia', `Mi zona · ${L.mias.length}`], ['todas', 'Todas las zonas']].map(([v, l]) => `<button class="segb${sinFiltro === v ? ' on' : ''}" onclick="sinFiltro='${v}';renderSin()">${l}</button>`).join('')}</span>` : ''}</div></div>
-    <div class="dnote" style="margin:0">Visitas en PRESENCIAL que siguen en un operario «PENDIENTE ASIGNAR». Las más urgentes arriba: primero las que caducan antes y, después, las más antiguas. Al asignarse desaparecen solas, también del buzón.</div>
-    ${!poolCargado ? '<div class="empty">Esperando la próxima actualización de ATGO.</div>'
+      <div class="acts">${dspChipsHtml('renderSin()')}<span class="seg mini">${[['pend', `Pendientes · ${L.pend.length}`], ['buzon', `Buzón · ${L.buzon.length}`], ['asig', `Asignadas${A && A.pendHoy ? ' · ' + A.pendHoy : ''}`]].map(([v, l]) => `<button class="segb${sinVista === v ? ' on' : ''}" onclick="sinVista='${v}';renderSin()">${l}</button>`).join('')}</span>
+      ${sinVista !== 'buzon' ? `<span class="seg mini">${[['mia', sinVista === 'asig' ? 'Mi zona' : `Mi zona · ${L.mias.length}`], ['todas', 'Todas las zonas']].map(([v, l]) => `<button class="segb${sinFiltro === v ? ' on' : ''}" onclick="sinFiltro='${v}';renderSin()">${l}</button>`).join('')}</span>` : ''}</div></div>
+    <div class="dnote" style="margin:0">${sinVista === 'asig' ? 'Lo que ha salido de «PENDIENTE ASIGNAR»: a qué técnico y para qué día, quién lo asignó y qué proponía el piloto. Márcalo como revisado con ✓.' : 'Visitas en PRESENCIAL que siguen en un operario «PENDIENTE ASIGNAR». Las más urgentes arriba: primero las que caducan antes y, después, las más antiguas. Al asignarse pasan a «Asignadas».'}</div>
+    ${sinVista === 'asig' ? asigHtml() : !poolCargado ? '<div class="empty">Esperando la próxima actualización de ATGO.</div>'
       : lista.length ? `${sinAsignables().length ? '<div class="sa-barra" id="saBarra"></div>' : ''}<div class="sa-list">${lista.map(r => sinFila(r, sinVista === 'buzon')).join('')}</div>`
       : `<div class="empty">${sinVista === 'buzon' ? 'El buzón está vacío.'
           : sinFiltro === 'mia' && L.pend.length ? `<h2>Ninguna pendiente en tu zona</h2><div>Hay ${plural(L.pend.length, 'visita')} sin asignar en otras zonas.</div><div class="acts" style="justify-content:center;margin-top:10px"><button class="btn" onclick="sinFiltro='todas';renderSin()">Ver todas las zonas</button></div>`

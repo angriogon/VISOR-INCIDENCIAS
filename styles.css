@@ -1137,6 +1137,25 @@ html.dn .line.ln-color[data-key]:hover,html.dn .vh.ln-color:hover{background:col
   html.dn header .iconbtn[aria-label="Buscar"]{width:36px;padding:0;justify-content:center}
   html.dn header .iconbtn[aria-label="Buscar"]::after{display:none}
 }
+/* Sin asignar › Asignadas */
+.as-barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
+.as-barra .btn{margin-left:auto}
+.as-list{display:grid;gap:4px}
+.as-row{display:grid;grid-template-columns:62px 110px minmax(0,1fr) minmax(170px,auto) auto 32px;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px}
+.as-row.otra{opacity:.85}
+.as-row.rev{opacity:.55;background:var(--panel2)}
+.as-h{color:var(--ink-faint);font-size:12px;font-variant-numeric:tabular-nums}
+.as-tx{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-dim)}
+.as-tx a{text-decoration:none;color:var(--marca)}
+.as-a{white-space:nowrap}
+.as-m{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.as-q,.as-p{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--panel2);color:var(--ink-dim);white-space:nowrap}
+.as-q.tu{background:var(--acento-suave);color:var(--marca)}
+.as-p.ok{color:var(--done-tx);background:color-mix(in srgb, var(--done) 14%, transparent)}
+.as-p.casi{color:var(--ink);background:var(--warn-dim)}
+.as-p.ko{color:var(--rojo)}
+.as-ok.on{color:var(--done-tx);border-color:var(--done)}
+@media (max-width:900px){ .as-row{grid-template-columns:52px minmax(0,1fr) 32px} .as-row .sa-zona,.as-row .as-m{display:none} .as-a{grid-column:2} }
 /* ⚙ › Servidor › Modo sombra: últimas comparaciones */
 .so-l{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}
 .so-l li{display:grid;grid-template-columns:44px 64px minmax(0,1fr) auto minmax(0,1.4fr) 18px;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--panel2);color:var(--ink-dim)}

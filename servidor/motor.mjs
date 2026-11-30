@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.4.1';
+const MOTOR_VERSION = '0.4.2';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -144,6 +144,26 @@ function resumenSombra() {
   const agg = desde => db.prepare('SELECT COUNT(*) AS n, COUNT(op1) AS conProp, COALESCE(SUM(top1), 0) AS top1, COALESCE(SUM(top3), 0) AS top3 FROM sombra WHERE at >= ?').get(desde);
   return { ...sombraEstado, activas: db.prepare('SELECT COUNT(*) AS v FROM propuesta').get().v, hoy: agg(hoy.getTime()), semana: agg(Date.now() - 7 * 86400000), total: agg(0),
     ultimas: db.prepare('SELECT at, key, zona, real, op1, op2, op3, top1, top3 FROM sombra ORDER BY at DESC LIMIT 8').all() };
+}
+// Lo que ha salido de Sin asignar (PWA › Sin asignar › Asignadas): a un técnico de los que se sincronizan (con fecha y la
+// propuesta de la sombra) o fuera de la lista (técnico de otro perfil o cerrada). Del más reciente al más antiguo.
+function asignadas(dias) {
+  const desde = new Date(); desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - (dias - 1));
+  const ev = db.prepare(`SELECT e.at, e.key, e.tipo, e.antes, e.despues, t.datos FROM evento e LEFT JOIN ticket t ON t.key = e.key
+    WHERE e.at >= ? AND ((e.tipo = 'cambio' AND e.campo = 'operario' AND e.antes LIKE 'XXX%' AND e.despues NOT LIKE 'XXX%') OR e.tipo = 'baja')
+    ORDER BY e.at DESC LIMIT 600`).all(desde.getTime());
+  const prop = db.prepare('SELECT op1, op2, op3 FROM sombra WHERE key = ? AND at = ?');
+  const CAMPOS_T = ['num', 'descSede', 'descCliente', 'poblacion', 'provincia', 'domicilio', 'fVisita', 'desdeHora', 'estado', 'tipo'];
+  const out = [];
+  for (const e of ev) {
+    let pool = e.antes, op = e.despues;
+    if (e.tipo === 'baja') { const a = JSON.parse(e.antes || '{}'); if (!/^XXX/.test(a.operario || '')) continue; pool = a.operario; op = null; }
+    const d = (() => { try { return JSON.parse(e.datos || '{}'); } catch (err) { return {}; } })();
+    const p = op ? prop.get(e.key, e.at) : null;
+    out.push({ at: e.at, key: e.key, pool, op, ...Object.fromEntries(CAMPOS_T.map(c => [c, d[c] ?? ''])), ...(p ? { prop: [p.op1, p.op2, p.op3].filter(Boolean) } : {}) });
+    if (out.length >= 300) break;
+  }
+  return out;
 }
 function resumenHistorial() {
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
@@ -440,6 +460,10 @@ http.createServer(async (req, res) => {
       const b = await leerCuerpo(req, 300000); if (req.sombra) delete b.perfiles;   // la sombra no cambia la configuración de la que sale
       const n = await guardarConfig(b);
       return n ? responder(200, { ok: true, tecnicos: n }) : responder(400, { error: 'Lista de técnicos no válida' });
+    }
+    if (req.method === 'GET' && ruta === '/asignadas') {
+      const dias = Math.min(14, Math.max(1, Number(new URL(req.url, 'http://x').searchParams.get('dias')) || 1));
+      return responder(200, { dias, lista: asignadas(dias) });
     }
     if (req.method === 'GET' && ruta === '/mensajes') {
       const sp = new URL(req.url, 'http://x').searchParams, espera = Math.min(25, Number(sp.get('espera')) || 0);

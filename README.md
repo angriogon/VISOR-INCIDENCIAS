@@ -77,6 +77,7 @@ Visitas en PRESENCIAL que siguen en un operario comodín «PENDIENTE ASIGNAR». 
 - **Asignar en masivo:** marca varias, cada una con su técnico y fecha.
 - Las de otras zonas se pueden **archivar en el buzón**.
 - ⏰ marca las de tu zona que llevan más de 4 h sin técnico (se cambia en ⚙ › General).
+- **Asignadas:** lo que ha salido de «PENDIENTE ASIGNAR» hoy o en los últimos 7 días, para revisarlo. Cada una dice a qué técnico y para qué día fue (o si salió de la lista: técnico de otro perfil o cerrada), si la asignaste tú desde Despacho o se hizo en ATGO, y qué proponía el piloto (✓, su 2.º/3.º o el que proponía). Con ✓ la marcas revisada; el número de la pestaña son las de hoy de tu zona sin revisar. Sale del historial del servidor (⚙ › Servidor).
 
 ### Incidencias
 
