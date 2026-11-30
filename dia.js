@@ -14,6 +14,7 @@ window.addEventListener('error', e => {
 }, true);
 window.addEventListener('unhandledrejection', e => diagLog('Promesa: ' + (e.reason && e.reason.message || e.reason)));
 
+const FUERA_MS = 3 * 86400000;   // un ticket que vuelve antes de esto no sale como «Nuevo»
 const SNAP_KEY = 'dispatcher_snap_v1', EVT_KEY = 'dispatcher_eventos_v1', NOTAS_KEY = 'dispatcher_notas_v1';
 const ENV_KEY = 'dispatcher_envios_v1', AVI_KEY = 'dispatcher_avisos_v1';
 const PARADO_SIN_CAMBIOS = 3;   // días sin cambios para considerar un ticket parado
@@ -59,7 +60,7 @@ const ICONOS = {
   correo: 'M3 5h18v14H3zM3 6l9 7 9-7', reloj: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', ok: 'M4 12.500 9.500 18 20 6.500', mas: 'M5 12h.01M12 12h.01M19 12h.01',
   rayo: 'M13 2 4 14h7l-1 8 9-12h-7z', sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
   calendario: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', historial: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2', reparto: 'M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3',
-  enlace: 'M10 13a5 5 0 0 0 7.500.500l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.500l-3 3a5 5 0 0 0 7 7l1.700-1.700', servidor: 'M3 4h18v7H3zM3 13h18v7H3zM7 7.500h.010M7 16.500h.010',
+  enlace: 'M10 13a5 5 0 0 0 7.500.500l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.500l-3 3a5 5 0 0 0 7 7l1.700-1.700', servidor: 'M3 4h18v7H3zM3 13h18v7H3zM7 7.500h.010M7 16.500h.010', fijar: 'M13 17l5-5-5-5M6 17l5-5-5-5', buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', abajo: 'M6 9l6 6 6-6', arriba: 'M6 15l6-6 6 6', candado: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', plegar: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   campana: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.900 1.900 0 0 0 3.400 0', paleta: 'M12 22a10 10 0 1 1 10-10c0 2.500-2 3.500-4 3.500h-2a2 2 0 0 0-1.500 3.300A1.700 1.700 0 0 1 12 22zM7.500 10.500h.010M12 7.500h.010M16.500 10.500h.010',
   mensaje: 'M21 12a8 8 0 0 1-11.600 7.100L3 21l1.900-6.400A8 8 0 1 1 21 12z', datos: 'M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3',
   copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', grafico: 'M4 20V10M10 20V4M16 20v-7M22 20H2'
@@ -94,12 +95,21 @@ function trackChanges(list) {
   const now = Date.now(), first = !segSnap.start;
   if (first) segSnap.start = now;
   const nuevos = [], seen = new Set();
+  let tocados = false;
   const ev = (tipo, r, de, a, extra) => nuevos.push({ id: hash(tipo + tkey(r) + now + nuevos.length), ts: now, key: tkey(r), num: r.num, tipo, de: de || '', a: a || '', op: r.operario || '', sede: r.descSede || '', cli: r.descCliente || '', f: r.fVisita || '', visto: false, ...(extra || {}) });
   list.forEach(r => {
     const k = tkey(r); seen.add(k);
     const cur = { e: r.estado || '', op: r.operario || '', f: r.fVisita || '', h: r.desdeHora || '', h2: r.hastaHora || '', num: r.num, sede: r.descSede || '', cli: r.descCliente || '' };
+    if (!segSnap.items[k]) {
+      // Vuelve un ticket que salió hace poco (ATGO se lo saltó o cambió de perfil): no es nuevo; si cambió algo, se avisa de eso
+      const fue = (segSnap.fuera || {})[k];
+      if (fue && now - fue.ts < FUERA_MS) {
+        delete segSnap.fuera[k];
+        segSnap.items[k] = { ...fue, miss: 0 }; delete segSnap.items[k].ts;
+        eventos.forEach(e => { if (e.key === k && e.tipo === 'salio' && !e.visto && e.ts >= fue.ts) { e.visto = true; tocados = true; } });   // su «salió» era falso
+      } else { segSnap.items[k] = { ...cur, miss: 0, last: now }; if (!first) ev('nuevo', r, '', r.estado); return; }
+    }
     const old = segSnap.items[k];
-    if (!old) { segSnap.items[k] = { ...cur, miss: 0, last: now }; if (!first) ev('nuevo', r, '', r.estado); return; }
     old.miss = 0;
     let changed = false;
     if (old.e !== cur.e) { ev('estado', r, old.e, cur.e); changed = true; }
@@ -112,14 +122,17 @@ function trackChanges(list) {
   Object.entries(segSnap.items).forEach(([k, o]) => {
     if (seen.has(k)) return;
     o.miss = (o.miss || 0) + 1;
-    if (o.miss >= 2 && !OPERARIOS.includes(cleanInitials(o.op))) { delete segSnap.items[k]; return; }   // técnico de otro perfil: no es que haya salido
-    if (o.miss >= 2) { ev('salio', { key: k, num: o.num, operario: o.op, descSede: o.sede, descCliente: o.cli, fVisita: o.f }, o.e, ''); delete segSnap.items[k]; }
+    if (o.miss < 2) return;
+    (segSnap.fuera = segSnap.fuera || {})[k] = { ...o, ts: now }; delete segSnap.fuera[k].miss;   // por si vuelve
+    if (OPERARIOS.includes(cleanInitials(o.op))) ev('salio', { key: k, num: o.num, operario: o.op, descSede: o.sede, descCliente: o.cli, fVisita: o.f }, o.e, '');   // de otro perfil: no es que haya salido
+    delete segSnap.items[k];
   });
+  Object.entries(segSnap.fuera || {}).forEach(([k, o]) => { if (now - o.ts > FUERA_MS) delete segSnap.fuera[k]; });
   revisarRutasEnviadas(nuevos, now);
   registrarCambiosExtra(nuevos);   // historial de cerradas (herramientas.js)
   // El estado final de los que salen de la lista se consulta en hilosTrasCarga (estadosPendientes)
   lsSet(SNAP_KEY, segSnap);
-  if (nuevos.length) {
+  if (nuevos.length || tocados) {
     eventos = [...nuevos, ...eventos].filter(e => now - e.ts < 10 * 86400000).slice(0, 600);
     lsSet(EVT_KEY, eventos);
     notificar(nuevos);
@@ -806,6 +819,11 @@ document.addEventListener('keydown', e => {
 document.getElementById('palInput').addEventListener('input', () => { palSel = 0; palRender(); });
 document.getElementById('palList').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) palRun(+li.dataset.i); });
 document.getElementById('palette').addEventListener('click', e => { if (e.target.id === 'palette') closePalette(); });
+// Ventanas (#modal): pulsar fuera cierra, como Esc (una confirmación cuenta como «Cancelar»). Solo si el clic empieza y
+// acaba fuera: al seleccionar texto dentro y soltar fuera no se cierra. Lo escrito en Nueva incidencia se conserva.
+{ const m = document.getElementById('modal'); let fuera = false;
+  m.addEventListener('pointerdown', e => { fuera = e.target === m; });
+  m.addEventListener('click', e => { if (fuera && e.target === m) cerrarModal(); fuera = false; }); }
 document.getElementById('drawer').addEventListener('click', e => { if (e.target.classList.contains('dw-back')) closeTicket(); });
 // Clic en cualquier ticket (Mi día, Incidencias, Mañana) abre su ficha; los enlaces y botones siguen funcionando.
 document.querySelector('main').addEventListener('click', e => {

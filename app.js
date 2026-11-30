@@ -355,7 +355,9 @@ function applyAtgo(msg, fromCache){
   else setAtgoStatus(`${msg.desdeServidor ? 'Desde el servidor' : 'En vivo'} · ${hhmm(msg.at)}`, '');
   if (!msg.partial && !fromCache){
     lsSet(ATGO_KEY, msg);
-    hilosTrasCarga(trackChanges(rows));   // novedades, avisos, rutas cambiadas e hilos nuevos (dia.js)
+    // Carga hecha con los técnicos de otro perfil (recién cambiado): no se compara, o todo saldría como «Nuevo»
+    const otroPerfil = Array.isArray(msg.ops) && msg.ops.length && !mismaLista(msg.ops);
+    hilosTrasCarga(otroPerfil ? [] : trackChanges(rows));   // novedades, avisos, rutas cambiadas e hilos nuevos (dia.js)
     guardarJornada(); revisarSLA();        // informe semanal y caducidades (herramientas.js)
     refreshVisible();
   } else updateDiaBadge();
@@ -424,7 +426,8 @@ let atgoDirectoAt = 0;   // último dato de una pestaña de ATGO de este equipo:
 function recibirDeAtgo(e){
   if (e.origin !== ATGO_ORIGIN || !e.data || typeof e.data !== 'object') return;
   const m = e.data;
-  if (e.source !== SRV_ATGO && (m.type === 'atgo-data' || m.type === 'atgo-hello')) atgoDirectoAt = Date.now();
+  // esServidor y no SRV_ATGO: este mensaje puede llegar mientras arranca, antes de cargar ajustes.js (donde está SRV_ATGO)
+  if (!(e.source && e.source.esServidor) && (m.type === 'atgo-data' || m.type === 'atgo-hello')) atgoDirectoAt = Date.now();
   // Pestaña de ATGO que sincroniza: a ella se le piden los hilos y se mandan los cambios. Solo cambia con datos o al
   // conectarse: antes cualquier mensaje la cambiaba, y una pestaña antigua con la sesión caducada (que avisa cada 30 s)
   // se quedaba con los cambios y fallaban con «sesión caducada» aunque la buena funcionara.
@@ -645,7 +648,7 @@ function tecRow(op, items, ruta, esDisp){
     </div>
     <div class="tg-b">
       ${(!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio)) || (items.length && puedePlanificar()) ? `<div class="tg-acts">${!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio) ? `<button class="btn sm" onclick="abrirRuta('${jsq(op)}', todayStr())" title="GLS 9:00-10:00, citas con hora en su orden, sin hora a mediodía">Ruta de hoy en Maps</button>` : ''}${items.length && puedePlanificar() ? incSelBotonesHtml(op, items) : ''}</div>` : ''}
-      ${tot ? '<div class="tg-l">Hoy</div>' + sortByHora(ruta.map(x => Object.assign({}, x.r, { _x: x }))).map(r => visitaHoyHtml(r._x)).join('') : ''}
+      ${tot ? `<div class="tg-l">Hoy · ${esc(diaLargo(new Date()))}</div>` + sortByHora(ruta.map(x => Object.assign({}, x.r, { _x: x }))).map(r => visitaHoyHtml(r._x)).join('') : ''}
       ${resto.length ? `<div class="tg-l">${tot ? 'Resto de incidencias' : 'Incidencias'}</div>` + porEstadoHtml(resto) : ''}
       ${esDisp ? '' : cerradasHtml(op)}
     </div>

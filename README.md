@@ -38,10 +38,11 @@ Web: **https://angriogon.github.io/VISOR-INCIDENCIAS/**. Son archivos estáticos
   - **Restablecer** vuelve a la lista matriz.
   - **Exportar e importar** los pasa a otro equipo.
 - **Técnicos (nómina)** (⚙ › Técnicos):
-  - Da de alta técnicos y cambia su zona o DSP; entran en ese perfil y en COORD.
+  - Lista por zonas: pulsa un técnico para editar su nombre, zona, habilidades, si está de baja y sus vacaciones, o para quitarlo de la nómina. **+ Añadir técnico** da de alta uno nuevo en su zona; entra en ese perfil y en COORD.
+  - Desde un DSP solo se editan sus técnicos (los demás se ven con un candado); desde COORD, todos.
   - Marca a un técnico **de baja** o pon sus **vacaciones** (fechas de inicio y fin). Mientras dure, no sale en Incidencias ni en Planificación y no se propone al asignar; vuelve solo al acabar las vacaciones.
   - Si le quedan incidencias, un aviso en Incidencias las cuenta y permite verlas para reasignarlas. Al asignar a alguien de vacaciones ese día, la confirmación lo avisa.
-  - Las altas y los cambios de zona se aplican al recargar.
+  - Las altas, las bajas de la nómina y los cambios de zona se aplican al recargar.
 
 ## Pestañas
 
@@ -155,10 +156,12 @@ No se avisa en fines de semana ni en festivos.
 Ventana propia con las secciones a la izquierda; cada opción va en una fila con su explicación y un interruptor. Se cierra con ✕, Escape o pulsando fuera.
 
 - **Conexión:** estado de ATGO, **Actualizar ahora** (trae los datos sin esperar a los 2 minutos y busca versión nueva), *Abrir ATGO*, *Forzar reconexión*, descarga de la extensión, importar Excel y asistente de inicio.
-- **Servidor:** estado del motor que mantiene ATGO abierto en tu servidor día y noche: sesión, última carga e historial de cambios. Pon la dirección y la clave que da `servidor/instalar.sh` y guarda una vez la instancia, el usuario y la contraseña de ATGO (se quedan en el servidor, no en este equipo; no hay que volver a iniciar sesión). El piloto de momento solo observa; es la base del piloto automático, que solo actuará de lunes a viernes. En el diseño nuevo, debajo de «ATGO conectado» (la pestaña de este equipo) sale **Servidor** con su color: verde al día, ámbar cargando, rojo sin conexión o sin sesión.
+- **Servidor:** estado del motor que mantiene ATGO abierto en tu servidor día y noche: sesión, última carga e historial de cambios. Pon la dirección y la clave que da `servidor/instalar.sh` y guarda una vez la instancia, el usuario y la contraseña de ATGO (se quedan en el servidor, no en este equipo; no hay que volver a iniciar sesión). El piloto está en modo sombra (abajo); es la base del piloto automático, que solo actuará de lunes a viernes. En el diseño nuevo, debajo de «ATGO conectado» (la pestaña de este equipo) sale **Servidor** con su color: verde al día, ámbar cargando, rojo sin conexión o sin sesión.
+  - **Modo sombra (fase 1 del piloto):** el servidor propone un técnico para cada incidencia sin asignar, con la misma recomendación de Sin asignar y tus perfiles y nómina, pero no asigna nada. Cuando asignas tú, compara y muestra el acierto de hoy y de los últimos 7 días, y las últimas comparaciones. Solo de lunes a viernes.
 - **Despacho en la tablet, el móvil u otro PC (sin extensión):** abre la PWA en Chrome (⋮ › Añadir a pantalla de inicio), pon en ⚙ › Servidor la misma dirección y clave, y elige tu perfil. Las incidencias, Sin asignar, hilos y estados llegan del servidor cada 30 s (arriba sale «Desde el servidor»). También se puede comentar, cambiar el estado, asignar y crear incidencias: los cambios pasan por el servidor con tu usuario de ATGO, se confirman, se comprueban campo a campo y nunca se repiten solos. En el PC con la extensión manda su pestaña de ATGO; si deja de sincronizar 6 min, el servidor hace de respaldo.
 - **Avisos:** avisos de Windows y recordatorios del día (resumen matinal, técnico sin actividad, visitas sin cerrar, horas para marcar sin asignar olvidadas e informe de control en COORD).
 - **Apariencia:**
+  - **Menú lateral** (diseño nuevo): **Solo iconos** (se abre al pasar el ratón) o **Con texto**; también con el botón »/« de arriba del menú.
   - **Diseño nuevo (prueba):** menú lateral con las secciones y las herramientas del día, tonos claros, Mi día en dos columnas e Incidencias con cada línea sombreada del color de su estado.
   - **Tema** (como Windows, claro u oscuro), **color** (naranja, azul ATGO, verde, morado o grafito), **densidad** y **zoom** (100–150 %).
   - **Accesibilidad:** **modo accesible**, que activa de una vez el alto contraste, el foco visible, los botones grandes, los enlaces subrayados y quita las animaciones; cada opción se puede activar por separado y hay una letra de lectura fácil. Siempre activo: «Saltar al contenido», foco dentro de las ventanas y nombres para lectores de pantalla.

@@ -2,7 +2,9 @@
 // Mantiene ATGO abierto en un Chromium sin pantalla con tu sesión, ejecuta dentro el atgo-sync.js firmado
 // (el token no sale de esa pestaña, igual que en el PC), guarda el historial de cambios en SQLite y
 // publica su estado en una API pequeña para la PWA (⚙ › General › Servidor).
-// El piloto (fase 0) no escribe nada por su cuenta: solo lecturas (config, refresh, hilos y estados).
+// El piloto no escribe nada por su cuenta: solo lecturas (config, refresh, hilos y estados).
+// Fase 1 (modo sombra): abre la propia PWA en otra página sin pantalla, alimentada por este motor, y apunta qué técnico
+// propone `recomendar` para cada incidencia sin asignar; cuando el usuario asigna, compara (tabla «sombra»). L–V.
 // También hace de «pestaña de ATGO» para la PWA en la tablet, el móvil o un PC sin extensión: /mensajes y /pedir.
 // Por /pedir pasan además los cambios que el usuario confirma en la PWA (comentar, estado, asignar, alta): la PWA
 // pide la confirmación, atgo-sync los comprueba campo a campo y el motor no los repite nunca (cada id, una sola vez).
@@ -17,12 +19,15 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.3.0';
+const MOTOR_VERSION = '0.4.0';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
 const PUERTO = Number(process.env.PUERTO || 8791);
 const PWA_URL = 'https://angriogon.github.io/VISOR-INCIDENCIAS/';
+// Página sombra: en el mismo origen que la API (Chrome no deja a otra página local hablar con 127.0.0.1). /app/ no existe
+// en el servidor HTTP: solo lo sirve el navegador del motor desde el repositorio (servirApp), así que no se publica nada nuevo.
+const SOMBRA_APP = 'http://127.0.0.1:' + PUERTO + '/app/';
 const ORIGENES = new Set(['https://angriogon.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765']);
 const ATGO = 'https://atgo.tier1.es';
 const ATGO_URL = ATGO + '/#/mistickets/';
@@ -51,7 +56,7 @@ if (!acceso || !acceso.clave) { acceso = { clave: crypto.randomBytes(24).toStrin
 
 // ===== Estado =====
 const estado = {
-  motor: MOTOR_VERSION, fase: 0, desde: Date.now(), sesion: 'arrancando', texto: '', error: false,
+  motor: MOTOR_VERSION, fase: 1, desde: Date.now(), sesion: 'arrancando', texto: '', error: false,
   syncV: null, ultimaCarga: null, errores: [], loginFallos: 0, loginPausaHasta: 0
 };
 const fallo = t => { log('ERROR', t); estado.errores.unshift({ at: Date.now(), t: String(t).slice(0, 300) }); estado.errores.length = Math.min(estado.errores.length, 15); };
@@ -96,7 +101,10 @@ function guardarCarga(m) {
       vistas.add(r.key);
       const a = previos.get(r.key);
       if (!a) q.evento.run(at, r.key, 'alta', null, null, JSON.stringify({ operario: r.operario, estado: r.estado, fVisita: r.fVisita || '' }));
-      else for (const c of CAMPOS) if (String(a[c] ?? '') !== String(r[c] ?? '')) q.evento.run(at, r.key, 'cambio', c, String(a[c] ?? ''), String(r[c] ?? ''));
+      else for (const c of CAMPOS) if (String(a[c] ?? '') !== String(r[c] ?? '')) {
+        q.evento.run(at, r.key, 'cambio', c, String(a[c] ?? ''), String(r[c] ?? ''));
+        if (c === 'operario') compararSombra(r.key, a[c], r[c], at);
+      }
       q.ticket.run(r.key, JSON.stringify(r), at, at);
     }
     if (!sospechosa) for (const [k, a] of previos) {
@@ -109,6 +117,33 @@ function guardarCarga(m) {
   if (!sospechosa) ultimasFilas = filas.length;
   estado.ultimaCarga = { at, filas: filas.length, pool: pool ? pool.length : null, segundos: Number(m.seconds) || 0, sospechosa };
   estado.syncV = m.v || estado.syncV;
+}
+// ===== Fase 1: modo sombra (propuestas y comparación con lo que asigna el usuario) =====
+db.exec(`
+  CREATE TABLE IF NOT EXISTS propuesta (key TEXT PRIMARY KEY, primera INTEGER, at INTEGER, zona TEXT, op1 TEXT, op2 TEXT, op3 TEXT);
+  CREATE TABLE IF NOT EXISTS sombra (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, key TEXT, zona TEXT, real TEXT, op1 TEXT, op2 TEXT, op3 TEXT, prop_at INTEGER, top1 INTEGER, top3 INTEGER);
+  CREATE INDEX IF NOT EXISTS sombra_at ON sombra(at);
+`);
+const qs = {
+  prop: db.prepare('SELECT * FROM propuesta WHERE key = ?'),
+  ponProp: db.prepare('INSERT INTO propuesta (key, primera, at, zona, op1, op2, op3) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at, zona = excluded.zona, op1 = excluded.op1, op2 = excluded.op2, op3 = excluded.op3'),
+  quitaProp: db.prepare('DELETE FROM propuesta WHERE key = ?'),
+  viejas: db.prepare('DELETE FROM propuesta WHERE at < ?'),
+  comparar: db.prepare('INSERT INTO sombra (at, key, zona, real, op1, op2, op3, prop_at, top1, top3) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+};
+// Una incidencia pasa de la bolsa (XXX…) a un técnico: ¿era el que proponía la sombra?
+function compararSombra(key, antes, despues, at) {
+  const de = String(antes || ''), a = String(despues || '').trim().toUpperCase();
+  if (!/^XXX/.test(de) || !a || /^XXX/.test(a) || !laborable(new Date(at))) return;
+  const p = qs.prop.get(key), ops = p ? [p.op1, p.op2, p.op3].filter(Boolean) : [];
+  qs.comparar.run(at, key, p ? p.zona : '', a, p ? p.op1 : null, p ? p.op2 : null, p ? p.op3 : null, p ? p.at : null, p ? (p.op1 === a ? 1 : 0) : 0, ops.includes(a) ? 1 : 0);
+  if (p) qs.quitaProp.run(key);
+}
+function resumenSombra() {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const agg = desde => db.prepare('SELECT COUNT(*) AS n, COUNT(op1) AS conProp, COALESCE(SUM(top1), 0) AS top1, COALESCE(SUM(top3), 0) AS top3 FROM sombra WHERE at >= ?').get(desde);
+  return { ...sombraEstado, activas: db.prepare('SELECT COUNT(*) AS v FROM propuesta').get().v, hoy: agg(hoy.getTime()), semana: agg(Date.now() - 7 * 86400000), total: agg(0),
+    ultimas: db.prepare('SELECT at, key, zona, real, op1, op2, op3, top1, top3 FROM sombra ORDER BY at DESC LIMIT 8').all() };
 }
 function resumenHistorial() {
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
@@ -161,6 +196,15 @@ function ejecutable() {
   const d = fs.readdirSync(base).filter(x => /^chromium-\d+$/.test(x)).sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))[0];
   return path.join(base, d, 'chrome-linux64', 'chrome');
 }
+// La página sombra carga la PWA del repositorio (la misma que publica GitHub Pages) sin service worker
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', ico: 'image/x-icon' };
+async function servirApp(route) {
+  const ruta = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/app\/+/, '') || 'index.html';
+  if (ruta === 'vacia') return route.fulfill({ status: 200, contentType: TIPOS.html, body: '<!doctype html><title>sombra</title>' });
+  const ext = (/\.([a-z]+)$/.exec(ruta) || [])[1], f = path.resolve(REPO, ruta);
+  if (ruta === 'sw.js' || !TIPOS[ext] || !f.startsWith(REPO + path.sep) || /^(\.|servidor|node_modules|tools|android|tests)/.test(ruta) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+  return route.fulfill({ status: 200, contentType: TIPOS[ext], body: fs.readFileSync(f) });
+}
 async function abrirNavegador() {
   ctx = await chromium.launchPersistentContext(F.navegador, {
     executablePath: ejecutable(), headless: true, locale: 'es-ES', timezoneId: 'Europe/Madrid', viewport: { width: 1280, height: 800 },
@@ -169,6 +213,7 @@ async function abrirNavegador() {
   ctx.on('close', () => { fallo('El navegador se ha cerrado'); process.exit(1); });   // el servicio lo vuelve a arrancar
   // Sin imágenes, fuentes ni vídeo: menos memoria
   await ctx.route('**/*', r => ['image', 'font', 'media'].includes(r.request().resourceType()) ? r.abort() : r.continue());
+  await ctx.route(SOMBRA_APP + '**', servirApp);   // después del filtro de imágenes: este manda para la página sombra
   await ctx.exposeBinding('__despachoMotor', (_src, msg) => recibir(msg));
   // Hace de puente de la extensión: lo que atgo-sync manda a Despacho llega aquí
   await ctx.addInitScript(() => {
@@ -303,11 +348,55 @@ setInterval(async () => {
   }
 }, 30 * 60000);
 
+// ===== Página sombra =====
+const claveSombra = crypto.randomBytes(24).toString('base64url');   // solo lectura: la API no le deja pedir cambios
+let sombra = null, sombraPerfiles = '', sombraAbierta = 0, sombraUltima = 0, sombraEstado = { texto: 'Arrancando…', at: 0, propuestas: 0 };
+async function abrirSombra(perfiles) {
+  if (!sombra) {
+    sombra = await ctx.newPage();
+    await sombra.addInitScript(() => { window.__despachoSombra = true; });
+    sombra.on('crash', () => { fallo('La página sombra se ha colgado: se abre de nuevo'); sombra = null; });
+  }
+  sombraPerfiles = perfiles; sombraAbierta = Date.now(); sombraUltima = 0;
+  await sombra.goto(SOMBRA_APP + 'vacia');
+  await sombra.evaluate(([perf, cfg]) => {
+    localStorage.clear();
+    localStorage.setItem('dispatcher_perfiles_v1', perf); localStorage.setItem('dispatcher_preferencias_v1', cfg);
+    localStorage.setItem('dispatcher_bienvenida_v1', '1'); localStorage.setItem('dispatcher_version_vista_v1', '9.9.9');
+  }, [perfiles, JSON.stringify({ srvUrl: 'http://127.0.0.1:' + PUERTO, srvClave: claveSombra, perfilAuto: false })]);
+  await sombra.goto(SOMBRA_APP, { waitUntil: 'load', timeout: 60000 });
+  log('Página sombra abierta (perfil ' + ((JSON.parse(perfiles) || {}).activo || '?') + ')');
+}
+async function cicloSombra() {
+  try {
+    if (!laborable()) { sombraEstado.texto = 'Fin de semana: el modo sombra descansa'; return; }
+    const perfiles = JSON.stringify(leerJson(F.config, {}).perfiles || null);
+    if (perfiles === 'null') { sombraEstado.texto = 'Falta la configuración: abre Despacho en el PC una vez'; return; }
+    if (estado.sesion !== 'ok') { sombraEstado.texto = 'Esperando la sesión de ATGO'; return; }
+    if (!sombra || perfiles !== sombraPerfiles || Date.now() - sombraAbierta > 6 * 3600000) await abrirSombra(perfiles);
+    const r = await sombra.evaluate(() => {
+      if (typeof source === 'undefined' || source !== 'atgo' || !syncUltima) return { espera: true };
+      const hoy = new Date();
+      return { at: syncUltima, perfil: PERFIL, items: poolRows.map(r => { let rec = []; try { rec = recomendar(r, hoy) || []; } catch (e) { /* zona rara: sin propuesta */ } return { key: tkey(r), zona: zonaPool(r) || '', ops: rec.slice(0, 3).map(x => x.op) }; }).filter(x => x.ops.length) };
+    });
+    if (r.espera) { sombraEstado.texto = 'Cargando los datos en la página sombra…'; return; }
+    if (r.at === sombraUltima) return;
+    sombraUltima = r.at;
+    const ahora = Date.now();
+    db.exec('BEGIN');
+    try { for (const x of r.items) qs.ponProp.run(x.key, ahora, ahora, x.zona, x.ops[0] || null, x.ops[1] || null, x.ops[2] || null); qs.viejas.run(ahora - 7 * 86400000); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+    sombraEstado = { texto: 'Proponiendo (perfil ' + r.perfil + ')', at: ahora, propuestas: r.items.length };
+  } catch (e) { sombraEstado.texto = 'Error: ' + String(e.message).slice(0, 120); fallo('Sombra: ' + e.message); }
+}
+
 // ===== API para la PWA =====
 let fallosAuth = [];
 function autorizado(req) {
-  const h = String(req.headers.authorization || ''), dada = Buffer.from(h.replace(/^Bearer /, '')), buena = Buffer.from(acceso.clave);
-  return dada.length === buena.length && crypto.timingSafeEqual(dada, buena);
+  const h = String(req.headers.authorization || ''), dada = Buffer.from(h.replace(/^Bearer /, ''));
+  const igual = c => { const b = Buffer.from(c); return dada.length === b.length && crypto.timingSafeEqual(dada, b); };
+  if (igual(claveSombra)) { req.sombra = true; return true; }
+  return igual(acceso.clave);
 }
 function leerCuerpo(req, max = 20000) {
   return new Promise((ok, mal) => {
@@ -319,7 +408,9 @@ async function guardarConfig(b) {
   const ops = limpiaOps(b.operarios), perm = limpiaOps(b.permitidos);
   if (!ops.length || ops.length > 200) return 0;
   const vieja = leerJson(F.config, {});
-  fs.writeFileSync(F.config, JSON.stringify({ operarios: ops, permitidos: perm.length ? perm : ops, at: Date.now() }));
+  // perfiles: la configuración de la PWA (perfiles, nómina, vacaciones) para la página sombra; si no viene, se conserva
+  const perfiles = b.perfiles && typeof b.perfiles === 'object' && b.perfiles.tecs ? b.perfiles : vieja.perfiles;
+  fs.writeFileSync(F.config, JSON.stringify({ operarios: ops, permitidos: perm.length ? perm : ops, at: Date.now(), ...(perfiles ? { perfiles } : {}) }));
   if ((vieja.operarios || []).slice().sort().join() !== ops.slice().sort().join() && estado.sesion === 'ok') await mandarConfig().catch(e => fallo(e.message));
   return ops.length;
 }
@@ -341,11 +432,12 @@ http.createServer(async (req, res) => {
       return responder(200, {
         ...estado, loginPausaHasta: undefined, ahora: Date.now(), laborable: laborable(), memoriaMB: Math.round(process.memoryUsage().rss / 1048576),
         credenciales: !!(cred && cred.usuario), usuario: cred && cred.usuario ? cred.usuario : null, tecnicos: (c.operarios || []).length,
-        historial: resumenHistorial()
+        historial: resumenHistorial(), sombra: resumenSombra()
       });
     }
     if (req.method === 'POST' && ruta === '/config') {
-      const b = await leerCuerpo(req), n = await guardarConfig(b);
+      const b = await leerCuerpo(req, 300000); if (req.sombra) delete b.perfiles;   // la sombra no cambia la configuración de la que sale
+      const n = await guardarConfig(b);
       return n ? responder(200, { ok: true, tecnicos: n }) : responder(400, { error: 'Lista de técnicos no válida' });
     }
     if (req.method === 'GET' && ruta === '/mensajes') {
@@ -364,6 +456,7 @@ http.createServer(async (req, res) => {
       const m = (await leerCuerpo(req, 300000)).msg;
       if (!m || typeof m !== 'object') return responder(400, { error: 'Falta el mensaje' });
       if (m.type === 'despacho-config') return responder(200, { ok: !!(await guardarConfig(m)) });
+      if (DEL_USUARIO.has(m.type) && req.sombra) return responder(403, { error: 'La página sombra solo lee' });
       if (DEL_USUARIO.has(m.type)) {
         const ids = m.type === 'despacho-editar-lote' ? (Array.isArray(m.items) ? m.items.slice(0, 200).map(i => i && i.id) : []) : [m.id];
         if (!ids.length || ids.some(i => typeof i !== 'string' || !/^[\w-]{3,40}$/.test(i))) return responder(400, { error: 'Cambio sin identificador' });
@@ -381,6 +474,7 @@ http.createServer(async (req, res) => {
       await aAtgo(keys ? { type: m.type, keys } : { type: m.type });
       return responder(200, { ok: true });
     }
+    if (req.method === 'POST' && ruta === '/credenciales' && req.sombra) return responder(403, { error: 'No permitido' });
     if (req.method === 'POST' && ruta === '/credenciales') {
       const b = await leerCuerpo(req), ins = String(b.instancia || '').trim(), u = String(b.usuario || '').trim(), c = String(b.clave || '');
       if (!ins || !u || !c || ins.length > 100 || u.length > 100 || c.length > 200) return responder(400, { error: 'Faltan la instancia, el usuario o la contraseña' });
@@ -397,8 +491,9 @@ http.createServer(async (req, res) => {
 // ===== Arranque =====
 try {
   await abrirNavegador();
-  log('ATGO abierto. Motor', MOTOR_VERSION, '(fase 0: solo lectura)');
+  log('ATGO abierto. Motor', MOTOR_VERSION, '(fase 1: modo sombra, no asigna)');
   await revisar();
   setInterval(revisar, 30000);
+  setTimeout(() => { cicloSombra(); setInterval(cicloSombra, 60000); }, 20000);
 } catch (e) { fallo('Arranque: ' + e.message); process.exit(1); }
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { log('Parando'); try { await ctx.close(); } catch (e) {} db.close(); process.exit(0); });

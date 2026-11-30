@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.47.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.48.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.48.0', f: '2026-11-30', l: ['Menú lateral con solo iconos: se abre al pasar el ratón. En ⚙ › Apariencia o con »/« eliges dejarlo con texto.', 'Técnicos renovado: lista por zonas y ficha de cada técnico para cambiar nombre, zona, habilidades, baja y vacaciones, o quitarlo. Desde un DSP solo editas los tuyos; desde COORD, todos.', 'Novedades ya no repite como «Nuevo» lo que ya habías visto (al cambiar de perfil o si ATGO se salta tickets en una carga).', 'Las ventanas se cierran al pulsar fuera. «Hoy» lleva la fecha.', 'Piloto, fase 1 (modo sombra): el servidor propone técnico para Sin asignar sin asignar nada y mide cuánto acierta frente a lo que haces tú (⚙ › Servidor).'] },
   { v: '1.47.0', f: '2026-11-25', l: ['Tablet y equipos sin extensión: ya se puede actuar en ATGO a través del servidor (comentar, cambiar estado, asignar, asignar varias, rellenar el día y nueva incidencia). Igual que en el PC: confirmas, se comprueba campo a campo y nunca se repite solo. La respuesta llega en unos segundos.'] },
   { v: '1.46.0', f: '2026-11-25', l: ['Despacho en la tablet, el móvil o cualquier PC sin la extensión: si pones en ⚙ › Servidor la dirección y la clave, las incidencias, Sin asignar, hilos y estados llegan de tu servidor cada 30 s. Arriba sale «Desde el servidor · hora».', 'Es solo lectura: comentar, cambiar estado y asignar siguen necesitando el PC con ATGO abierto. En el PC con la extensión no cambia nada; si su pestaña de ATGO deja de sincronizar 6 min, entra el servidor de respaldo.'] },
   { v: '1.45.0', f: '2026-11-25', l: ['⚙ Ajustes renovado: ventana propia con las secciones a la izquierda (Conexión, Servidor, Avisos, Apariencia, Equipo, Festivos, WhatsApp y Datos) y cada opción en una fila con su explicación e interruptor. Los recordatorios del día pasan a Avisos; perfiles y técnicos, a Equipo. Se cierra con ✕, Escape o pulsando fuera.', 'Servidor: con el acceso a ATGO ya guardado solo sale «Guardado en el servidor ✓» y un botón Cambiar. No hace falta volver a iniciar sesión.'] },
   { v: '1.44.0', f: '2026-11-25', l: ['Menú lateral: debajo de «ATGO conectado» (la pestaña de este equipo) sale «Servidor» con su propio color: verde al día, ámbar cargando, rojo sin conexión o sin sesión. Pulsándolo se abre ⚙ › Servidor.', '⚙ › Servidor pide también la Instancia de ATGO.'] },
-  { v: '1.43.0', f: '2026-11-25', l: ['⚙ › Servidor: estado del motor que mantiene ATGO abierto en tu servidor día y noche (sesión, última carga, historial). Por ahora solo lee: es la base del piloto automático de asignaciones.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -56,9 +56,10 @@ const ANTERIORES = [
   'ATGO no deja quitar la fecha de visita: Despacho lo avisa',
   'Comentario y estado en un solo envío y logo nuevo',
   'Caducidades y avisos solo de los estados presenciales',
-  'Mi día sin «Hoy en directo»'
+  'Mi día sin «Hoy en directo»',
+  'Piloto automático, fase 0: motor del servidor con ATGO abierto día y noche'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.42.7';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.43.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
@@ -111,6 +112,7 @@ function perfCambio(p) { guardarPerfiles(); if (p === PERFIL) perfilesCambiados 
 function zonaBaseDe(op) { const z = ZONAS_BASE.find(x => x.ops.includes(op)); return z && !z.dispatcher ? z.nombre : ''; }
 function nombresTecnicos() {
   const m = {}; [...rows, ...poolRows].forEach(r => { const op = cleanInitials(r.operario); if (!m[op] && r.desOperario && !/^XXX/.test(op)) m[op] = nombreTecnico(r); });
+  Object.entries(perfilCfg.nomina).forEach(([op, n]) => { if (n && n.n) m[op] = n.n; });   // el nombre puesto en Técnicos manda
   return m;
 }
 // Añade uno o varios códigos (separados por comas, espacios o saltos de línea), conocidos o nuevos
@@ -194,17 +196,17 @@ function menuPerfil(ev) { if (ev) ev.stopPropagation(); abrirPerfiles(PERFIL); }
 // ---- Nómina de técnicos (Ajustes › Técnicos): altas, zona/DSP de cada uno y bajas, sin tocar el código ----
 // Se guarda en perfilCfg.nomina (ver NOMINA en app.js). Las bajas se aplican al momento; las altas y los cambios
 // de zona, al recargar (cambian las zonas y los perfiles).
-let nomBusca = '', nomFiltro = '';
+let nomBusca = '', nomFiltro = null;   // null: al abrir se elige (en un DSP, el suyo)
 function nomDato(op) { return perfilCfg.nomina[op] = perfilCfg.nomina[op] || {}; }
 function nomTodos() {
   const disp = ZONAS_BASE.filter(z => z.dispatcher).flatMap(z => z.ops);
-  return [...new Set([...TODOS_OPS, ...Object.keys(perfilCfg.nomina)])].filter(op => !disp.includes(op) && !/^XXX/.test(op));
+  return [...new Set([...TODOS_OPS, ...Object.keys(perfilCfg.nomina)])].filter(op => !disp.includes(op) && !/^XXX/.test(op) && !(perfilCfg.nomina[op] || {}).quitado);
 }
 function nomZona(op) { const z = ZONAS_BASE.find(x => !x.dispatcher && x.ops.includes(op)); return z ? z.nombre : ''; }
 function nomDsp(op) { const z = ZONAS_BASE.find(x => !x.dispatcher && x.ops.includes(op)); if (z) return dspZona(z); const n = perfilCfg.nomina[op]; return n && n.dsp || PERFILES.filter(p => p !== 'COORD').find(p => perfilCfg.tecs[p].includes(op)) || ''; }
 // Valor del selector: el nombre de la zona o «@DSPx» (sin zona, solo en ese DSP)
 function nomOpciones(sel) {
-  return PERFILES.filter(p => p !== 'COORD').map(p => `<optgroup label="${p}">${ZONAS_BASE.filter(z => !z.dispatcher && dspZona(z) === p).map(z => `<option value="${esc(z.nombre)}"${sel === z.nombre ? ' selected' : ''}>${esc(z.nombre)}</option>`).join('')}<option value="@${p}"${sel === '@' + p ? ' selected' : ''}>${p} · sin zona</option></optgroup>`).join('');
+  return PERFILES.filter(p => p !== 'COORD' && (PERFIL === 'COORD' || p === PERFIL)).map(p => `<optgroup label="${p}">${ZONAS_BASE.filter(z => !z.dispatcher && dspZona(z) === p).map(z => `<option value="${esc(z.nombre)}"${sel === z.nombre ? ' selected' : ''}>${esc(z.nombre)}</option>`).join('')}<option value="@${p}"${sel === '@' + p ? ' selected' : ''}>${p} · sin zona</option></optgroup>`).join('');
 }
 function nomPoner(op, val) {
   const zona = val.startsWith('@') ? '' : val, dsp = zona ? dspZona(ZONAS_BASE.find(z => z.nombre === zona)) : val.slice(1);
@@ -217,23 +219,27 @@ function nomPoner(op, val) {
   if (!perfilCfg.conocidos.includes(op)) perfilCfg.conocidos.push(op);
   perfilesCambiados = true; guardarPerfiles();
 }
-function nomCambiarZona(op, val) { nomPoner(op, val); renderNomina(); toast(`${op} → ${val.startsWith('@') ? val.slice(1) + ' (sin zona)' : val}`); }
+function nomCambiarZona(op, val) { if (!nomPuede(op) || !val) return; nomPoner(op, val); renderNomina(); toast(`${op} → ${val.startsWith('@') ? val.slice(1) + ' (sin zona)' : val}`); }
 function nomAlta() {
   const c = document.getElementById('nomCod'), nombre = document.getElementById('nomNom').value.trim(), val = document.getElementById('nomZona').value;
   const op = String(c.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (op.length < 2 || op.length > 12 || /^XXX/.test(op)) { toast('Escribe el código del técnico en ATGO (p. ej. RUFB)'); c.focus(); return; }
   if (nomTodos().includes(op)) { toast(op + ' ya está en la nómina: cambia su zona en la lista'); nomBusca = op; renderNomina(); return; }
   if (!val) { toast('Elige su zona o su DSP'); return; }
-  nomPoner(op, val); const n = nomDato(op); n.alta = true; if (nombre) n.n = nombre; guardarPerfiles();
-  nomBusca = ''; renderNomina(); toast(`${op} dado de alta. Pulsa «Aplicar cambios» para verlo en las listas.`);
+  nomPoner(op, val); const n = nomDato(op); n.alta = true; delete n.quitado; if (nombre) n.n = nombre; guardarPerfiles();
+  nomBusca = ''; nomNuevo = false; nomAbierto = op; renderNomina(); toast(`${op} dado de alta. Pulsa «Aplicar cambios» para verlo en las listas.`);
 }
 async function nomQuitar(op) {
-  if (!await confirmar(`<b>¿Quitar a ${esc(op)} de la nómina?</b><p>Sale de todos los perfiles. Si solo no está disponible, mejor márcalo «De baja».</p>`, 'Quitar')) { abrirNomina(); return; }
-  delete perfilCfg.nomina[op]; moverEnZonas(op, '');
+  if (!nomPuede(op)) return;
+  if (!await confirmar(`<b>¿Quitar a ${esc(op)} de la nómina?</b><p>Sale de su zona y de todos los perfiles. Si solo no está disponible, mejor márcalo «De baja».</p>`, 'Quitar', true)) { abrirNomina(); return; }
+  // Los dados de alta a mano se borran; los de la lista de siempre quedan marcados para que no vuelvan al recargar (NOMINA en app.js)
+  if ((perfilCfg.nomina[op] || {}).alta) delete perfilCfg.nomina[op]; else perfilCfg.nomina[op] = { z: '', quitado: true };
+  moverEnZonas(op, ''); nomAbierto = '';
   PERFILES.forEach(p => { perfilCfg.tecs[p] = perfilCfg.tecs[p].filter(x => x !== op); });
   perfilesCambiados = true; guardarPerfiles(); abrirNomina();
 }
 function nomBaja(op, si) {
+  if (!nomPuede(op)) return;
   const n = nomDato(op); if (si) n.baja = true; else delete n.baja;
   if (!Object.keys(n).length) delete perfilCfg.nomina[op];
   guardarPerfiles(); renderNomina(); refreshVisible();
@@ -263,44 +269,77 @@ function nomVacQuitar(op, d, h) {
   guardarPerfiles(); renderNomina(); refreshVisible();
 }
 function abrirNomina() {
+  nomFiltro = null; nomAbierto = ''; nomNuevo = false;
   const cfg = document.getElementById('cfgMenu'); if (cfg) cfg.hidden = true;
   const m = document.getElementById('modal');
-  m.innerHTML = '<div class="md-box md-perf" id="nomBox"></div>'; m.hidden = false;
+  m.innerHTML = '<div class="md-box md-perf nm-win" id="nomBox"></div>'; m.hidden = false;
   renderNomina();
+}
+// Se puede editar: desde COORD, todos; desde un DSP, solo los suyos (los demás se ven sin poder tocarlos)
+const nomPuede = op => PERFIL === 'COORD' || nomDsp(op) === PERFIL;
+let nomAbierto = '', nomNuevo = false;
+function nomNombre(op, val) {
+  const n = nomDato(op), v = String(val || '').trim().slice(0, 60);
+  if (v) n.n = v; else delete n.n;
+  if (!Object.keys(n).length) delete perfilCfg.nomina[op];
+  guardarPerfiles(); toast(v ? `${op}: ${v}` : `${op}: se usa el nombre de ATGO`);
+}
+function nomIniciales(t) { const p = String(t.nombre || '').trim().split(/\s+/).filter(Boolean); return p.length >= 2 ? (p[0][0] + p[1][0]).toUpperCase() : t.op.slice(0, 2); }
+function nomEstado(t) {
+  if (t.baja) return ['off', 'De baja'];
+  if (t.vacHoy) return ['vac', 'Vacaciones hasta el ' + t.vacHoy.h.slice(8) + '/' + t.vacHoy.h.slice(5, 7)];
+  const prox = t.vac.find(v => !v.p);
+  return prox ? ['on', 'Activo · vacaciones el ' + prox.d.slice(8) + '/' + prox.d.slice(5, 7)] : ['on', 'Activo'];
 }
 function renderNomina() {
   const box = document.getElementById('nomBox'); if (!box) return;
-  const nom = nombresTecnicos(), q = nomBusca.trim().toUpperCase();
+  const nom = nombresTecnicos(), q = nomBusca.trim().toUpperCase(), coord = PERFIL === 'COORD';
   const atgoBaja = {}; rows.forEach(r => { if (/\bBAJA\b/i.test(r.desOperario || '')) atgoBaja[r.operario] = 1; });   // ATGO pone «BAJA» en el nombre
-  const todos = nomTodos().map(op => ({ op, nombre: nom[op] || (perfilCfg.nomina[op] || {}).n || '', zona: nomZona(op), dsp: nomDsp(op), baja: enBaja(op), vac: ((perfilCfg.nomina[op] || {}).vac || []).filter(v => v.h >= isoHoy()), vacHoy: vacacionesDe(op), abiertas: rows.filter(r => r.operario === op).length, n: perfilCfg.nomina[op] || {} }));
+  const todos = nomTodos().map(op => ({ op, nombre: nom[op] || '', zona: nomZona(op), dsp: nomDsp(op), baja: enBaja(op), vac: ((perfilCfg.nomina[op] || {}).vac || []).filter(v => v.h >= isoHoy()), vacHoy: vacacionesDe(op), abiertas: rows.filter(r => r.operario === op).length, n: perfilCfg.nomina[op] || {}, puede: nomPuede(op) }));
+  if (nomFiltro === null) nomFiltro = coord ? '' : PERFIL;   // al abrir: en un DSP, los suyos
   const l = todos.filter(t => (!q || (t.op + ' ' + t.nombre + ' ' + t.zona).toUpperCase().includes(q)) && (!nomFiltro || (nomFiltro === 'BAJA' ? t.baja || t.vacHoy : t.dsp === nomFiltro)))
     .sort((a, b) => (PERFILES.indexOf(a.dsp) - PERFILES.indexOf(b.dsp)) || a.zona.localeCompare(b.zona) || a.op.localeCompare(b.op));
   const bajas = todos.filter(t => t.baja || t.vacHoy).length;
-  const fila = t => `<tr class="${t.baja ? 'nm-baja' : t.vacHoy ? 'nm-vac-hoy' : ''}">
-      <td><b class="mono">${esc(t.op)}</b>${t.n.alta ? ' <span class="nm-tag" title="Dado de alta por ti">alta</span>' : ''}${t.nombre ? `<small>${esc(t.nombre)}</small>` : ''}</td>
-      <td><select aria-label="Zona de ${esc(t.op)}" onchange="nomCambiarZona('${jsq(t.op)}',this.value)">${t.zona ? '' : t.dsp ? '' : '<option value="">Sin zona…</option>'}${nomOpciones(t.zona || (t.dsp ? '@' + t.dsp : ''))}</select><input class="nm-hab" aria-label="Habilidades de ${esc(t.op)}" placeholder="Habilidades: BALANZA, TPV… (vacío = todo)" value="${esc((t.n.hab || []).join(', '))}" onchange="nomHab('${jsq(t.op)}',this.value)"></td>
-      <td class="nm-perf">${esc(PERFILES.filter(p => perfilCfg.tecs[p].includes(t.op)).join(' · ') || '—')}</td>
-      <td>${t.abiertas ? plural(t.abiertas, 'abierta') : '<span class="dim">—</span>'}${!t.baja && atgoBaja[t.op] ? '<br><small class="nm-aviso">ATGO lo marca de baja</small>' : ''}</td>
-      <td><button class="nm-est ${t.baja ? 'off' : 'on'}" onclick="nomBaja('${jsq(t.op)}',${!t.baja})" aria-pressed="${t.baja}" title="${t.baja ? 'Volver a activo' : 'Marcar de baja: no se propone al asignar'}">${t.baja ? 'De baja' : t.vacHoy ? 'De vacaciones' : 'Activo'}</button>
-        <details class="nm-vac"${t.vac.length ? ' open' : ''}><summary>${ico('ausente')} Vacaciones${t.vac.length ? ' (' + t.vac.length + ')' : ''}</summary>${t.vac.map(v => `<span class="nm-vac-p">${esc(v.d.slice(8) + '/' + v.d.slice(5, 7))}–${esc(v.h.slice(8) + '/' + v.h.slice(5, 7))}${v.p ? (v.p === 'm' ? ' · mañana' : ' · tarde') : ''}<button onclick="nomVacQuitar('${jsq(t.op)}','${v.d}','${v.h}')" aria-label="Quitar vacaciones">×</button></span>`).join('')}<span class="nm-vac-n"><select id="vp-${esc(t.op)}" aria-label="Duración de la ausencia de ${esc(t.op)}"><option value="">Día completo</option><option value="m">Solo mañana</option><option value="t">Solo tarde</option></select><input type="date" id="vd-${esc(t.op)}" aria-label="Inicio de vacaciones de ${esc(t.op)}"><input type="date" id="vh-${esc(t.op)}" aria-label="Fin de vacaciones de ${esc(t.op)}"><button class="btn sm" onclick="nomVacAnadir('${jsq(t.op)}')">Añadir</button></span></details></td>
-      <td>${t.n.alta ? `<button class="iconbtn sm" onclick="nomQuitar('${jsq(t.op)}')" aria-label="Quitar ${esc(t.op)} de la nómina" title="Quitar de la nómina">×</button>` : ''}</td></tr>`;
+  const zonaSel = t => t.zona || (t.dsp ? '@' + t.dsp : '');
+  const editor = t => `<div class="nm-ed" id="nmEd">
+      <label>Nombre<input value="${esc(t.n.n || t.nombre)}" placeholder="Como sale en ATGO" onchange="nomNombre('${jsq(t.op)}',this.value)"></label>
+      <label>Zona<select onchange="nomCambiarZona('${jsq(t.op)}',this.value)">${zonaSel(t) ? '' : '<option value="">Sin zona…</option>'}${nomOpciones(zonaSel(t))}</select></label>
+      <label class="nm-ancho">Habilidades<input value="${esc((t.n.hab || []).join(', '))}" placeholder="BALANZA, TPV… (vacío = todo)" onchange="nomHab('${jsq(t.op)}',this.value)"></label>
+      <div class="nm-ancho nm-linea"><span>Disponible</span><span class="seg mini"><button class="segb${t.baja ? '' : ' on'}" aria-pressed="${!t.baja}" onclick="nomBaja('${jsq(t.op)}',false)">Activo</button><button class="segb${t.baja ? ' on' : ''}" aria-pressed="${t.baja}" onclick="nomBaja('${jsq(t.op)}',true)">De baja</button></span></div>
+      <div class="nm-ancho"><span class="nm-et">Vacaciones y ausencias</span>
+        <div class="nm-vacs">${t.vac.map(v => `<span class="nm-vac-p">${esc(v.d.slice(8) + '/' + v.d.slice(5, 7))} – ${esc(v.h.slice(8) + '/' + v.h.slice(5, 7))}${v.p ? (v.p === 'm' ? ' · mañana' : ' · tarde') : ''}<button onclick="nomVacQuitar('${jsq(t.op)}','${v.d}','${v.h}')" aria-label="Quitar ausencia">×</button></span>`).join('') || '<span class="dim">Ninguna</span>'}</div>
+        <div class="nm-vac-n"><input type="date" id="vd-${esc(t.op)}" aria-label="Desde"><input type="date" id="vh-${esc(t.op)}" aria-label="Hasta"><select id="vp-${esc(t.op)}" aria-label="Duración"><option value="">Día completo</option><option value="m">Solo mañana</option><option value="t">Solo tarde</option></select><button class="btn sm" onclick="nomVacAnadir('${jsq(t.op)}')">Añadir</button></div></div>
+      <div class="nm-ancho nm-pie-ed"><button class="btn sm ghost warn" onclick="nomQuitar('${jsq(t.op)}')">Quitar de la nómina</button><button class="btn sm" onclick="nomAbierto='';renderNomina()">Hecho</button></div>
+    </div>`;
+  let zonaAnt = null;
+  const fila = t => {
+    const [ec, et] = nomEstado(t), abierto = nomAbierto === t.op && t.puede, grupo = (t.zona || 'Sin zona') + '|' + t.dsp;
+    const cab = grupo !== zonaAnt ? `<li class="nm-g">${esc(t.zona || 'Sin zona')} <span>${esc(t.dsp)}</span></li>` : '';
+    zonaAnt = grupo;
+    return cab + `<li class="nm-f${abierto ? ' abierto' : ''}${t.baja ? ' baja' : ''}">
+      <button class="nm-fila" ${t.puede ? `onclick="nomAbierto=nomAbierto==='${jsq(t.op)}'?'':'${jsq(t.op)}';renderNomina()" aria-expanded="${abierto}"` : `disabled title="Solo se edita desde ${esc(t.dsp || 'COORD')} o COORD"`}>
+        <span class="nm-av">${esc(nomIniciales(t))}</span>
+        <span class="nm-q"><b class="mono">${esc(t.op)}</b>${t.n.alta ? '<i class="nm-tag">alta</i>' : ''}<small>${esc(t.nombre || 'Sin nombre')}</small></span>
+        <span class="nm-chips">${(t.n.hab || []).length ? `<i class="nm-chip">${esc(t.n.hab.join(', '))}</i>` : ''}${t.abiertas ? `<i class="nm-chip">${plural(t.abiertas, 'abierta')}</i>` : ''}${!t.baja && atgoBaja[t.op] ? '<i class="nm-chip aviso">ATGO: de baja</i>' : ''}<i class="nm-st ${ec}">${esc(et)}</i></span>
+        <span class="nm-ir" aria-hidden="true">${t.puede ? ico(abierto ? 'arriba' : 'abajo') : ico('candado')}</span>
+      </button>${abierto ? editor(t) : ''}</li>`;
+  };
+  const filtros = [['', 'Todos'], ...PERFILES.filter(p => p !== 'COORD').map(p => [p, p]), ['BAJA', `No disponibles${bajas ? ' · ' + bajas : ''}`]];
   box.innerHTML = `
-    <div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Técnicos (nómina)</div><div class="dw-sub">Da de alta técnicos, cambia su zona o DSP, marca las bajas y pon sus vacaciones. Mientras esté de baja o de vacaciones, el técnico no sale en los paneles ni se propone al asignar; sus incidencias se avisan en Incidencias para reasignarlas.</div></div>
+    <div class="nm-cab"><div><h2>Técnicos</h2><p>${coord ? 'Desde COORD puedes editar a todos.' : `Editas los de ${esc(PERFIL)}; los demás, desde su DSP o COORD.`} De baja o de vacaciones no salen en los paneles ni se proponen al asignar.</p></div>
       <button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
-    <fieldset class="nm-alta"><legend>Dar de alta</legend>
-      <input id="nomCod" placeholder="Código ATGO (p. ej. RUFB)" aria-label="Código del técnico en ATGO" maxlength="12" onkeydown="if(event.key==='Enter')nomAlta()">
+    <div class="nm-barra">
+      <label class="nm-busca">${ico('buscar')}<input type="search" placeholder="Buscar código, nombre o zona" aria-label="Buscar técnico" value="${esc(nomBusca)}" oninput="nomBusca=this.value;renderNomina()" id="nomQ"></label>
+      <span class="seg mini">${filtros.map(([v, t]) => `<button class="segb${nomFiltro === v ? ' on' : ''}" onclick="nomFiltro='${v}';renderNomina()" aria-pressed="${nomFiltro === v}">${t}</button>`).join('')}</span>
+      <button class="btn sm pri" onclick="nomNuevo=!nomNuevo;renderNomina()" aria-expanded="${nomNuevo}">+ Añadir técnico</button></div>
+    ${nomNuevo ? `<div class="nm-nuevo"><input id="nomCod" placeholder="Código ATGO (p. ej. RUFB)" aria-label="Código del técnico en ATGO" maxlength="12" onkeydown="if(event.key==='Enter')nomAlta()" autofocus>
       <input id="nomNom" placeholder="Nombre (opcional)" aria-label="Nombre del técnico" onkeydown="if(event.key==='Enter')nomAlta()">
-      <select id="nomZona" aria-label="Zona o DSP del técnico"><option value="">Zona o DSP…</option>${nomOpciones('')}</select>
-      <button class="btn sm pri" onclick="nomAlta()">Dar de alta</button></fieldset>
-    <div class="nm-filtros">
-      <input type="search" placeholder="Buscar código, nombre o zona" aria-label="Buscar técnico" value="${esc(nomBusca)}" oninput="nomBusca=this.value;renderNomina()" id="nomQ">
-      <span class="seg mini">${[['', 'Todos'], ...PERFILES.filter(p => p !== 'COORD').map(p => [p, p]), ['BAJA', `No disponibles${bajas ? ' (' + bajas + ')' : ''}`]].map(([v, t]) => `<button class="segb${nomFiltro === v ? ' on' : ''}" onclick="nomFiltro='${v}';renderNomina()" aria-pressed="${nomFiltro === v}">${t}</button>`).join('')}</span>
-      <span class="dim">${plural(l.length, 'técnico')}</span></div>
-    <div class="nm-tabla"><table><thead><tr><th scope="col">Técnico</th><th scope="col">Zona / DSP</th><th scope="col">Perfiles</th><th scope="col">Incidencias</th><th scope="col">Estado</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
-      <tbody>${l.map(fila).join('') || '<tr><td colspan="6" class="dempty">Ningún técnico con ese filtro.</td></tr>'}</tbody></table></div>
-    <div class="pf-pie"><button class="btn sm ghost" onclick="abrirPerfiles()">Perfiles…</button><span>La zona decide su DSP y sus recomendaciones. Los cambios van en la copia de seguridad y en «Exportar perfiles».</span></div>
-    ${perfilesCambiados ? `<div class="pf-aplicar"><span>Has dado de alta o cambiado de zona técnicos.</span><button class="btn sm pri" onclick="lsSet(SNAP_KEY,{start:0,items:{}});location.reload()">Aplicar cambios (recarga)</button></div>` : ''}`;
-  const i = document.getElementById('nomQ'); if (i && nomBusca) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+      <select id="nomZona" aria-label="Zona o DSP del técnico"><option value="">Zona…</option>${nomOpciones('')}</select>
+      <button class="btn sm pri" onclick="nomAlta()">Añadir</button><button class="btn sm ghost" onclick="nomNuevo=false;renderNomina()">Cancelar</button></div>` : ''}
+    <ul class="nm-lista">${l.map(fila).join('') || '<li class="dempty">Ningún técnico con ese filtro.</li>'}</ul>
+    <div class="nm-pie"><span>${plural(l.length, 'técnico')}${nomFiltro ? '' : ' en total'} · la zona decide su DSP y sus recomendaciones</span><button class="btn sm ghost" onclick="abrirPerfiles()">Perfiles…</button></div>
+    ${perfilesCambiados ? `<div class="pf-aplicar"><span>Has añadido, quitado o cambiado de zona técnicos.</span><button class="btn sm pri" onclick="lsSet(SNAP_KEY,{start:0,items:{}});location.reload()">Aplicar cambios (recarga)</button></div>` : ''}`;
+  const i = document.getElementById('nomQ'); if (i && nomBusca && document.activeElement !== i && !nomAbierto) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
 // ---- Apariencia ----
@@ -351,25 +390,33 @@ const DN_TABS = { tabCtl: 'alerta', tabDia: 'casa', tabSin: 'bandeja', tabInc: '
 function disenoNuevo(on) {
   const h = document.documentElement, tabs = document.querySelector('.tabs');
   h.classList.toggle('dn', on);
+  h.classList.toggle('dn-mini', on && tecCfg.menuLateral !== 'texto');   // solo iconos: se abre al pasar el ratón
   let side = document.getElementById('dnSide');
   if (!on) { if (side) { document.querySelector('header').prepend(tabs); side.remove(); } return; }
   if (!side) {
     side = document.createElement('aside'); side.id = 'dnSide'; side.className = 'dn-side'; side.setAttribute('aria-label', 'Menú');
-    side.innerHTML = `<div class="dn-marca"><span class="dn-logo">D</span><b>Despacho</b></div><div class="dn-g">Trabajo</div><div class="dn-tabs"></div><div class="dn-g">Herramientas</div><nav class="dn-herr" id="dnHerr" aria-label="Herramientas del día"></nav><div class="dn-pie" id="dnPie"></div>`;
+    side.innerHTML = `<div class="dn-marca"><span class="dn-logo">D</span><b class="dn-txt">Despacho</b><button class="dn-fijar" id="dnFijar" onclick="dnFijar()"></button></div><div class="dn-g">Trabajo</div><div class="dn-tabs"></div><div class="dn-g">Herramientas</div><nav class="dn-herr" id="dnHerr" aria-label="Herramientas del día"></nav><div class="dn-pie" id="dnPie"></div>`;
     document.body.prepend(side);
     side.querySelector('.dn-tabs').appendChild(tabs);
-    Object.entries(DN_TABS).forEach(([id, i]) => { const b = document.getElementById(id); if (b && !b.querySelector('.dn-ico')) b.insertAdjacentHTML('afterbegin', `<span class="dn-ico" aria-hidden="true">${ico(i)}</span>`); });
+    Object.entries(DN_TABS).forEach(([id, i]) => {
+      const b = document.getElementById(id); if (!b || b.querySelector('.dn-ico')) return;
+      [...b.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).forEach(n => { const t = document.createElement('span'); t.className = 'dn-txt'; n.replaceWith(t); t.appendChild(n); });   // el texto se oculta con solo iconos
+      b.insertAdjacentHTML('afterbegin', `<span class="dn-ico" aria-hidden="true">${ico(i)}</span>`);
+    });
   }
+  const fj = document.getElementById('dnFijar'), mini = h.classList.contains('dn-mini');
+  if (fj) { fj.innerHTML = ico(mini ? 'fijar' : 'plegar'); fj.title = mini ? 'Dejar el menú abierto con texto' : 'Solo iconos (se abre al pasar el ratón)'; fj.setAttribute('aria-label', fj.title); }
   dnMenu();
 }
 function dnMenu() {
   const herr = document.getElementById('dnHerr'); if (!herr) return;
-  herr.innerHTML = herramientasDia().filter(x => x[2] !== '' && x[2] !== 0 || /Propuesta|Informe/.test(x[1])).map(([i, l, n, aviso, fn, tit]) => `<button class="dn-b${aviso ? ' aviso' : ''}" onclick="${fn}" title="${esc(tit)}"><span class="dn-ico" aria-hidden="true">${ico(i)}</span><span>${esc(l)}</span>${n !== '' && n !== 0 ? `<i>${esc(String(n))}</i>` : ''}</button>`).join('');
+  herr.innerHTML = herramientasDia().filter(x => x[2] !== '' && x[2] !== 0 || /Propuesta|Informe/.test(x[1])).map(([i, l, n, aviso, fn, tit]) => `<button class="dn-b${aviso ? ' aviso' : ''}" onclick="${fn}" title="${esc(tit)}"><span class="dn-ico" aria-hidden="true">${ico(i)}</span><span class="dn-txt">${esc(l)}</span>${n !== '' && n !== 0 ? `<i>${esc(String(n))}</i>` : ''}</button>`).join('');
   const pie = document.getElementById('dnPie'), ok = source === 'atgo' && rows.length;
   const ru = rows.length ? rutaHoy().filter(x => TECNICOS.includes(cleanInitials(x.op))) : [];
   const hechas = ru.filter(x => x.st === 'd' || x.st === 't').length;
-  pie.innerHTML = `<div class="dn-est${ok ? ' ok' : ''}" title="La pestaña de ATGO de este equipo: de ella salen los datos de Despacho"><i></i>${ok ? 'ATGO conectado' : rows.length ? 'Datos de Excel' : 'Sin datos de ATGO'}</div>${srvPildora()}${ru.length ? `<div class="dn-vis"><span>Visitas de hoy</span><b>${hechas} de ${ru.length}</b><span class="dn-bar"><i style="width:${Math.round(hechas * 100 / ru.length)}%"></i></span></div>` : ''}<div class="dn-ver">Despacho ${esc(APP_VERSION)}</div>`;
+  pie.innerHTML = `<div class="dn-est${ok ? ' ok' : ''}" title="La pestaña de ATGO de este equipo: de ella salen los datos de Despacho"><i></i><span class="dn-txt">${ok ? 'ATGO conectado' : rows.length ? 'Datos de Excel' : 'Sin datos de ATGO'}</span></div>${srvPildora()}${ru.length ? `<div class="dn-vis" title="Visitas de hoy: ${hechas} de ${ru.length}"><span class="dn-txt">Visitas de hoy</span><b>${hechas}<span class="dn-txt"> de ${ru.length}</span></b><span class="dn-bar"><i style="width:${Math.round(hechas * 100 / ru.length)}%"></i></span></div>` : ''}<div class="dn-ver">Despacho ${esc(APP_VERSION)}</div>`;
 }
+function dnFijar() { tecCfg.menuLateral = tecCfg.menuLateral === 'texto' ? 'iconos' : 'texto'; saveTec(); disenoNuevo(true); }
 function setPref(k, v) { tecCfg[k] = v; if (k === 'densidad') delete tecCfg.densa; saveTec(); aplicarApariencia(); renderCfg(); }
 
 // ---- Accesibilidad que va siempre: nombres para botones de icono, foco en ventanas y vuelta al cerrarlas ----
@@ -478,6 +525,7 @@ function renderCfg() {
   } else if (cfgTab === 'apa') {
     const a = accCfg(), on = accActivo(), seg = (k, ops, cur) => `<span class="seg mini" role="group">${ops.map(([v, l]) => `<button class="segb${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="event.stopPropagation();${k.replace('@', String(v))}">${l}</button>`).join('')}</span>`;
     h = cfgCard('', cfgIt('Diseño nuevo (prueba)', 'Menú lateral, tonos claros, Mi día en dos columnas y líneas de Incidencias sombreadas con el color de su estado.', cfgSw(!!tecCfg.disenoNuevo, "setPref('disenoNuevo',this.checked)", 'Diseño nuevo')) +
+        (tecCfg.disenoNuevo ? cfgIt('Menú lateral', 'Solo iconos deja más sitio: se abre al pasar el ratón.', seg("setPref('menuLateral','@')", [['iconos', 'Solo iconos'], ['texto', 'Con texto']], tecCfg.menuLateral === 'texto' ? 'texto' : 'iconos')) : '') +
         cfgIt('Tema', '', seg("setPref('tema','@')", [['auto', 'Como Windows'], ['light', 'Claro'], ['dark', 'Oscuro']], tecCfg.tema || 'auto')) +
         cfgIt('Color', '', '', 'col') + cfgPad(`<div class="acentos" role="group" aria-label="Color de la aplicación">${ACENTOS.map(([v, l, c]) => `<button class="acento-b${(tecCfg.acento || '') === v ? ' on' : ''}" aria-pressed="${(tecCfg.acento || '') === v}" onclick="event.stopPropagation();setPref('acento','${v}')"><i style="background:${c}"></i>${l}</button>`).join('')}</div>`)) +
       cfgCard('Tamaño', cfgIt('Densidad', 'Espacio entre filas y letra.', seg("setPref('densidad','@')", [['compacta', 'Compacto'], ['normal', 'Normal'], ['amplia', 'Amplio']], densidad())) +
@@ -552,7 +600,8 @@ async function srvRevisar(forzar) {
   try {
     srvUltimo = { ok: true, d: await srvPedir('/estado') };
     // El servidor sincroniza los mismos técnicos que esta PWA (perfil activo)
-    if (source === 'atgo' && OPERARIOS.length && OPERARIOS.length <= 200) srvPedir('/config', { operarios: OPERARIOS, permitidos: TODOS_OPS }).catch(() => {});
+    // y recibe tus perfiles y nómina (vacaciones, bajas, habilidades) para proponer como tú en el modo sombra
+    if (source === 'atgo' && OPERARIOS.length && OPERARIOS.length <= 200) srvPedir('/config', { operarios: OPERARIOS, permitidos: TODOS_OPS, ...(window.__despachoSombra ? {} : { perfiles: perfilCfg }) }).catch(() => {});
   } catch (e) { srvUltimo = { ok: false, error: e.message }; }
   finally {
     srvPidiendo = false; srvAt = Date.now();
@@ -577,7 +626,7 @@ function srvEstadoCorto() {
 function srvPildora() {
   if (!srvCfg().url || !srvCfg().clave) return '';
   const e = srvEstadoCorto();
-  return `<button class="dn-est dn-srv ${e.c}" onclick="srvAbrir(event)" title="Motor del servidor. ${esc(e.d)} · Abre ⚙ › Servidor"><i></i><span>Servidor · ${esc(e.t)}</span></button>`;
+  return `<button class="dn-est dn-srv ${e.c}" onclick="srvAbrir(event)" title="Motor del servidor. ${esc(e.d)} · Abre ⚙ › Servidor"><i></i><span class="dn-txt">Servidor · ${esc(e.t)}</span></button>`;
 }
 function srvAbrir(ev) {
   if (ev) ev.stopPropagation();
@@ -597,9 +646,11 @@ const SRV_MSGS = ['despacho-hilo', 'despacho-estado', 'despacho-refresh', 'despa
   'despacho-editar', 'despacho-editar-lote', 'despacho-alta-lista', 'despacho-alta'];
 let srvRapidoHasta = 0;
 const SRV_ATGO = {
+  esServidor: true,
   get closed() { return !srvViaActiva(); },
   postMessage(msg) {
     if (!msg || !SRV_MSGS.includes(msg.type)) return;
+    if (window.__despachoSombra && !['despacho-config', 'despacho-ready'].includes(msg.type)) return;   // la página sombra del servidor solo lee los datos
     srvRapidoHasta = Date.now() + (/^despacho-(editar|alta)/.test(msg.type) ? 120000 : 20000);
     srvPedir('/pedir', { msg }, 20000).then(() => srvSondear()).catch(e => {
       diagLog('Servidor › ' + msg.type + ': ' + e.message);
@@ -659,7 +710,7 @@ function srvHtml() {
   else if (u && !u.ok) det = `<small>${esc(u.error)}</small>`;
   else if (d) {
     const ca = d.ultimaCarga, hi = d.historial || {};
-    det = `<small>${esc(SES[d.sesion] || d.sesion)}${d.usuario ? ' · ' + esc(d.usuario) : ''} · motor ${esc(d.motor)} · piloto en fase ${d.fase}${d.fase === 0 ? ' (observa)' : ''}</small>
+    det = `<small>${esc(SES[d.sesion] || d.sesion)}${d.usuario ? ' · ' + esc(d.usuario) : ''} · motor ${esc(d.motor)} · piloto en fase ${d.fase}${d.fase === 0 ? ' (observa)' : d.fase === 1 ? ' (propone, no asigna)' : ''}</small>
       <small>${ca ? `Última carga ${srvHace(ca.at)}: ${plural(ca.filas, 'incidencia')}${ca.pool != null ? ' · ' + ca.pool + ' sin asignar' : ''} · ${ca.segundos} s${ca.sospechosa ? ' · incompleta' : ''}` : 'Aún sin datos de ATGO'}${/^Cargando/.test(d.texto || '') ? ' · ' + esc(d.texto) : ''}</small>`;
   }
   const hi = d && d.historial || {};
@@ -668,9 +719,15 @@ function srvHtml() {
       cfgIt('Técnicos sincronizados', plural(d.tecnicos || 0, 'técnico') + ' de tu perfil · ' + d.memoriaMB + ' MB de memoria', '') +
       (d.errores || []).slice(0, 3).map(x => cfgIt('Aviso ' + srvHace(x.at), esc(x.t), '', 'err')).join('')) : '';
   const guardado = d && d.credenciales && !srvEditar;
+  const so = d && d.sombra, pct = (a, n) => n ? Math.round(a * 100 / n) + ' %' : '—';
+  const agg = a => a && a.n ? `${pct(a.top1, a.conProp)} acierta el primero · ${pct(a.top3, a.conProp)} entre los 3 primeros · ${a.conProp + (a.conProp === 1 ? ' asignación comparada' : ' asignaciones comparadas')}${a.n > a.conProp ? ` (${a.n - a.conProp} sin propuesta a tiempo)` : ''}` : 'Aún ninguna asignación tuya desde Sin asignar';
+  const sombraCard = so ? cfgCard('Modo sombra · fase 1', cfgIt('Qué hace', `Propone un técnico para cada incidencia sin asignar, como «Sin asignar» (misma recomendación, tus perfiles y tu nómina), pero no asigna nada. Cuando asignas tú, compara. Solo de lunes a viernes. ${esc(so.texto)}${so.at ? ' · ' + srvHace(so.at) : ''} · ${plural(so.activas || 0, 'propuesta')} abiertas.`, '') +
+      cfgIt('Hoy', agg(so.hoy), '') + cfgIt('Últimos 7 días', agg(so.semana), '') +
+      ((so.ultimas || []).length ? cfgPad(`<ul class="so-l">${so.ultimas.map(x => `<li class="${x.op1 ? (x.top1 ? 'ok' : x.top3 ? 'casi' : 'ko') : 'sin'}"><span>${esc(hhmm(x.at))}</span><b class="mono">${esc(String(x.key).split('/').pop())}</b><span>${esc(x.zona || '')}</span><span>Tú: <b>${esc(x.real)}</b></span><span>${x.op1 ? 'Propuso: ' + esc([x.op1, x.op2, x.op3].filter(Boolean).join(' · ')) : 'Sin propuesta a tiempo'}</span><i>${x.op1 ? (x.top1 ? '✓' : x.top3 ? '≈' : '✕') : '·'}</i></li>`).join('')}</ul>`) : '')) : '';
   return `<div class="cfg-hero ${e.c}"><i></i><div><b>Servidor · ${esc(e.t)}</b>${det}</div><button class="btn sm" onclick="event.stopPropagation();srvRevisar(true)">⟳ Comprobar</button></div>
-    <p class="cfg-nota">ATGO abierto día y noche en tu servidor. Da los datos a Despacho en la tablet o sin extensión y guarda los cambios que confirmes allí. El piloto de momento solo observa; más adelante asignará solo de lunes a viernes. No hace falta volver a iniciar sesión: el servidor la renueva solo.</p>
+    <p class="cfg-nota">ATGO abierto día y noche en tu servidor. Da los datos a Despacho en la tablet o sin extensión y guarda los cambios que confirmes allí. El piloto está en modo sombra: propone, compara con lo que haces tú y no asigna nada. No hace falta volver a iniciar sesión: el servidor la renueva solo.</p>
     ${resumen}
+    ${sombraCard}
     ${cfgCard('Conexión con el servidor', cfgIt('Dirección', '', `<input id="srvUrl" class="cfg-in largo" type="url" aria-label="Dirección del servidor" placeholder="https://….ts.net:8443" value="${esc(tecCfg.srvUrl || '')}" onchange="setPref('srvUrl',this.value.trim());srvRevisar(true)">`) +
       cfgIt('Clave de acceso', 'Se guarda en este equipo.', `<input id="srvClave" class="cfg-in largo" type="password" aria-label="Clave de acceso" autocomplete="off" value="${esc(tecCfg.srvClave || '')}" onchange="setPref('srvClave',this.value.trim());srvRevisar(true)">`))}
     ${cfgCard('Acceso del servidor a ATGO', guardado
