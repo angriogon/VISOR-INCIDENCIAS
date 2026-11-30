@@ -2,6 +2,7 @@
 # Instala el motor de Despacho en el servidor: dependencias, servicio que arranca solo y dirección pública HTTPS
 # (Tailscale Funnel en el puerto 8443; lo que ya sirve Tailscale en el 443 sigue siendo privado).
 # Uso (en el servidor, con tu usuario):  bash ~/VISOR/repo/servidor/instalar.sh
+# Redes que solo dejan salir por el 443 (la de la empresa): además, servidor/funnel-despacho.sh (https://despacho.<tailnet>.ts.net).
 # Para pararlo:  systemctl --user stop despacho-motor   ·   Quitar la dirección pública:  tailscale funnel --https=8443 off
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
