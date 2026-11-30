@@ -93,7 +93,7 @@ try {
     out.contacto = /tel:600111222/.test(contactoHtml({ telefono: '600 111 222', email: 'a@b.es' }));
     out.sede = sedeOtras('2026/00/3', rows.find(r => r.key === '2026/00/3')).length;
     // Nómina: baja (sale del selector), apariencia y modo accesible
-    abrirNomina(); out.nomina = document.querySelectorAll('#nomBox tbody tr').length;
+    abrirNomina(); nomFiltro = ''; renderNomina(); out.nomina = document.querySelectorAll('#nomBox .nm-f').length; nomAbierto = 'DSG'; renderNomina();
     // Vacaciones desde hoy: fuera de Incidencias y Planificación, con aviso, y no se propone
     { const hoy = isoHoy(); document.getElementById('vd-DSG').value = hoy; document.getElementById('vh-DSG').value = hoy; nomVacAnadir('DSG');
       showTab('inc'); const sinDsg = !document.querySelector('#groupsPanel .tg[data-op="DSG"]'), aviso = /DSG de vacaciones/.test((document.querySelector('.aus-aviso') || {}).textContent || '');
