@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.49.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.49.1';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.49.1', f: '2026-11-30', l: ['Mi día aprovecha toda la pantalla: sin márgenes vacíos a los lados y los botones de herramientas repartidos a lo ancho.'] },
   { v: '1.49.0', f: '2026-11-30', l: ['Recomendación por cercanía: si un técnico ya tiene otra visita a menos de 25 km en los próximos 7 días, se le propone primero y para ese día («va a ALGECIRAS (10 km) el mié 2/12»). En Sin asignar, al elegirlo se pone esa fecha.', 'Menú lateral: «Solo iconos» ya no se abre al pasar el ratón. Si lo prefieres, en ⚙ › Apariencia está «Al pasar el ratón» (se abre tras medio segundo) o «Con texto».'] },
   { v: '1.48.0', f: '2026-11-30', l: ['Menú lateral con solo iconos: se abre al pasar el ratón. En ⚙ › Apariencia o con »/« eliges dejarlo con texto.', 'Técnicos renovado: lista por zonas y ficha de cada técnico para cambiar nombre, zona, habilidades, baja y vacaciones, o quitarlo. Desde un DSP solo editas los tuyos; desde COORD, todos.', 'Novedades ya no repite como «Nuevo» lo que ya habías visto (al cambiar de perfil o si ATGO se salta tickets en una carga).', 'Las ventanas se cierran al pulsar fuera. «Hoy» lleva la fecha.', 'Piloto, fase 1 (modo sombra): el servidor propone técnico para Sin asignar sin asignar nada y mide cuánto acierta frente a lo que haces tú (⚙ › Servidor).'] },
   { v: '1.47.0', f: '2026-11-25', l: ['Tablet y equipos sin extensión: ya se puede actuar en ATGO a través del servidor (comentar, cambiar estado, asignar, asignar varias, rellenar el día y nueva incidencia). Igual que en el PC: confirmas, se comprueba campo a campo y nunca se repite solo. La respuesta llega en unos segundos.'] },
   { v: '1.46.0', f: '2026-11-25', l: ['Despacho en la tablet, el móvil o cualquier PC sin la extensión: si pones en ⚙ › Servidor la dirección y la clave, las incidencias, Sin asignar, hilos y estados llegan de tu servidor cada 30 s. Arriba sale «Desde el servidor · hora».', 'Es solo lectura: comentar, cambiar estado y asignar siguen necesitando el PC con ATGO abierto. En el PC con la extensión no cambia nada; si su pestaña de ATGO deja de sincronizar 6 min, entra el servidor de respaldo.'] },
-  { v: '1.45.0', f: '2026-11-25', l: ['⚙ Ajustes renovado: ventana propia con las secciones a la izquierda (Conexión, Servidor, Avisos, Apariencia, Equipo, Festivos, WhatsApp y Datos) y cada opción en una fila con su explicación e interruptor. Los recordatorios del día pasan a Avisos; perfiles y técnicos, a Equipo. Se cierra con ✕, Escape o pulsando fuera.', 'Servidor: con el acceso a ATGO ya guardado solo sale «Guardado en el servidor ✓» y un botón Cambiar. No hace falta volver a iniciar sesión.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -58,9 +58,10 @@ const ANTERIORES = [
   'Caducidades y avisos solo de los estados presenciales',
   'Mi día sin «Hoy en directo»',
   'Piloto automático, fase 0: motor del servidor con ATGO abierto día y noche',
-  'Píldora «Servidor» en el menú lateral'
+  'Píldora «Servidor» en el menú lateral',
+  '⚙ Ajustes en una ventana con secciones e interruptores'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.44.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.45.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----

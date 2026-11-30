@@ -20,7 +20,7 @@ header .sub{color:var(--ink-faint);font-size:11px}
 .btn:hover{border-color:var(--marca);color:var(--marca)}
 .btn.ghost{background:transparent}
 #fileInput,#backupInput{display:none}
-main{max-width:1920px;margin:0 auto;padding:14px 20px;display:grid;gap:10px}
+main{padding:14px 20px;display:grid;gap:10px}
 @media (max-width:640px){
   main{padding:12px}
 }
@@ -116,7 +116,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #viewDia{display:grid;gap:12px}
 .dia-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dia-top h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.2px}
-.dia-wrap{display:grid;gap:12px;width:100%;max-width:1120px;margin:0 auto}
+.dia-wrap{display:grid;gap:12px;width:100%}   /* Mi día ocupa todo el ancho, como las demás pestañas */
 .dia-top{justify-content:flex-start;align-items:baseline}
 .dia-res{font-size:13px;font-weight:600;color:var(--ink-dim);display:inline-flex;gap:4px;align-items:center}
 .dia-res.urg{color:var(--rojo)}
@@ -1105,11 +1105,11 @@ html.dn .tarea::before{content:"";position:absolute;left:0;top:0;bottom:0;width:
 html.dn .chip{border-radius:999px;background:var(--panel)}
 html.dn .chip.active{background:var(--acento-suave)}
 /* Mi día: saludo, herramientas en tarjetas y dos columnas (Pendiente · En directo) */
-html.dn .dia-wrap{max-width:1360px;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:16px 20px;align-items:start}
+html.dn .dia-wrap{grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:16px 20px;align-items:start}
 html.dn .dia-hola,html.dn .dia-top,html.dn .herr{grid-column:1/-1}
 html.dn .dia-hola{margin:0 0 -12px;font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--marca)}
 html.dn .dia-top h1{font-size:30px;letter-spacing:-.5px}
-html.dn .herr{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+html.dn .herr{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}   /* auto-fit: los botones se reparten todo el ancho */
 html.dn .herr-b{padding:12px 14px;border-radius:14px;box-shadow:var(--dn-sombra);transition:transform .15s,box-shadow .15s,border-color .15s}
 html.dn .herr-b:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(20,30,50,.09)}
 html.dn .herr-b .ico{width:20px;height:20px}
