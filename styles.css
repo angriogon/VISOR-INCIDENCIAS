@@ -1052,7 +1052,7 @@ button.sg-zona .pl-chev{font-size:13px;width:14px;color:var(--ink-dim)}
    Menú lateral con las pestañas y las herramientas, tonos claros, tarjetas redondeadas y Mi día en dos columnas.
    En tema oscuro mandan los colores oscuros de siempre (más específicos que html.dn). */
 .dn-solo,.dn-ico,.dn-side{display:none}
-.dia-ca,.dia-cb{display:contents}
+.dia-ca,.dia-cb,.dia-eq{display:contents}
 html.dn{--bg:#f3f5f9;--panel:#ffffff;--panel2:#f1f4f8;--line:#e4e8ef;--ink:#1b2330;--ink-dim:#4a5260;--ink-faint:#5b6472;--radius:12px;--dn-sombra:0 1px 2px rgba(20,30,50,.04),0 4px 14px rgba(20,30,50,.05)}
 html.dn .dn-solo{display:block}
 html.dn body{padding-left:244px}
@@ -1104,9 +1104,12 @@ html.dn .tarea.dsec,html.dn .tarea{border-left-width:1px;border-left-color:var(-
 html.dn .tarea::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--t)}
 html.dn .chip{border-radius:999px;background:var(--panel)}
 html.dn .chip.active{background:var(--acento-suave)}
-/* Mi día: saludo, herramientas en tarjetas y dos columnas (Pendiente · En directo) */
-html.dn .dia-wrap{grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:16px 20px;align-items:start}
-html.dn .dia-hola,html.dn .dia-top,html.dn .herr{grid-column:1/-1}
+/* Mi día: cifras del día y tres columnas (Ahora · Tu equipo · Seguimiento); dos en portátil y una en tablet.
+   Los botones de herramientas no se repiten: están en el menú lateral. */
+html.dn .dia-wrap{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:16px 20px;align-items:start}
+html.dn .dia-hola,html.dn .dia-top,html.dn .herr,html.dn .dia-kpi{grid-column:1/-1}
+html.dn .herr{display:none !important}
+@media (max-width:1500px){ html.dn .dia-wrap{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)} html.dn .dia-ca{grid-row:span 2} }
 html.dn .dia-hola{margin:0 0 -12px;font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--marca)}
 html.dn .dia-top h1{font-size:30px;letter-spacing:-.5px}
 html.dn .herr{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}   /* auto-fit: los botones se reparten todo el ancho */
@@ -1114,7 +1117,7 @@ html.dn .herr-b{padding:12px 14px;border-radius:14px;box-shadow:var(--dn-sombra)
 html.dn .herr-b:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(20,30,50,.09)}
 html.dn .herr-b .ico{width:20px;height:20px}
 html.dn .herr-b i{margin-left:auto}
-html.dn .dia-ca,html.dn .dia-cb{display:flex;flex-direction:column;gap:10px;min-width:0}
+html.dn .dia-ca,html.dn .dia-cb,html.dn .dia-eq{display:flex;flex-direction:column;gap:10px;min-width:0}
 html.dn .dia-tit{margin:0 2px}
 html.dn .dia-cb .dia-tit{order:-2}
 /* Incidencias: técnicos en tarjeta y cada línea sombreada con el color de su estado */
@@ -1137,6 +1140,61 @@ html.dn .line.ln-color[data-key]:hover,html.dn .vh.ln-color:hover{background:col
   html.dn header .iconbtn[aria-label="Buscar"]{width:36px;padding:0;justify-content:center}
   html.dn header .iconbtn[aria-label="Buscar"]::after{display:none}
 }
+/* Mi día: cifras del día */
+.dia-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.dk{display:grid;gap:2px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;background:var(--panel);font:inherit;color:var(--ink);cursor:pointer}
+html.dn .dk{border-radius:14px;box-shadow:var(--dn-sombra)}
+.dk:hover{border-color:var(--acento)}
+.dk.alta{border-left-color:var(--rojo)} .dk.media{border-left-color:var(--warn)} .dk.ok{border-left-color:var(--done)}
+.dk-t{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--ink-faint)}
+.dk b{font-size:26px;line-height:1.1;font-weight:700;display:flex;align-items:baseline}
+.dk b small{font-size:15px;color:var(--ink-faint);font-weight:600}
+.dk b .ico{width:22px;height:22px;color:var(--done)}
+.dk.alta b{color:var(--rojo)}
+.dk-s{font-size:12px;color:var(--ink-dim)}
+.dk-bar{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:4px}
+.dk-bar i{display:block;height:100%;background:var(--done);border-radius:999px}
+/* Mi día › Ahora: lo urgente con su acción */
+.ah-lista{display:grid;gap:6px}
+.ah-it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+html.dn .ah-it{box-shadow:var(--dn-sombra)}
+.ah-it.n3{border-left:4px solid var(--rojo)} .ah-it.n2{border-left:4px solid var(--warn)}
+.ah-tx{min-width:0}
+.ah-l1{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah-l1 a{color:var(--marca);text-decoration:none;font-weight:600;margin-right:4px}
+.ah-m{font-size:12px;color:var(--ink-dim);margin-top:2px}
+.ah-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ah-mas{justify-self:start;align-self:flex-start}
+.ah-g{font-size:12px;font-weight:600;color:var(--ink-dim);margin:2px 2px -2px}
+/* Mi día › Tu equipo y piloto */
+.eq-card{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;font:inherit;color:var(--ink)}
+html.dn .eq-card{border-radius:14px;box-shadow:var(--dn-sombra)}
+.eq-l,.eq-ml{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.eq-l button{display:flex;gap:8px;width:100%;text-align:left;padding:7px 8px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--ink-dim);cursor:pointer}
+.eq-l button:hover{background:var(--panel2)}
+.eq-l b{color:var(--ink);min-width:44px}
+.eq-l li.alta b,.eq-ml li.alta{color:var(--rojo)}
+.eq-l li.media b{color:var(--warn)}
+.eq-mh{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.eq-mh span{color:var(--ink-faint)}
+.eq-ml li{font-size:12px;color:var(--ink-dim);padding-left:12px;position:relative}
+.eq-ml li::before{content:'';position:absolute;left:0;top:6px;width:6px;height:6px;border-radius:50%;background:var(--done)}
+.eq-ml li.media::before{background:var(--warn)} .eq-ml li.alta::before{background:var(--rojo)}
+.eq-man .btn{justify-self:start}
+.pil{cursor:pointer}
+.pil:hover{border-color:var(--acento)}
+.pil-t{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--marca)}
+.pil-t .ico{width:14px;height:14px}
+.pil-n{font-size:24px;font-weight:700;display:grid}
+.pil-n small{font-size:12px;font-weight:500;color:var(--ink-dim)}
+.pil-s{font-size:12px;color:var(--ink-dim)}
+/* Novedades por tipo */
+.nov-tipos{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.nov-t{font:inherit;font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink-dim);cursor:pointer}
+.nov-t b{color:var(--ink)}
+.nov-t.on{background:var(--acento-suave);border-color:var(--acento);color:var(--marca)}
+.feed.vistos{opacity:.7}
+@media (max-width:720px){ .ah-it{grid-template-columns:auto minmax(0,1fr)} .ah-acc{grid-column:1/-1;justify-content:flex-start} }
 /* Sin asignar › Asignadas */
 .as-barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
 .as-barra .btn{margin-left:auto}

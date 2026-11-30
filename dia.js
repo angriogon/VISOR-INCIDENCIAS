@@ -708,6 +708,102 @@ function materialDiaHtml(mat) {
   return (mat.listos.length ? `<div class="dnote" style="margin:0 0 4px">Listas para visita (material movido)</div><ul class="tlist">${mat.listos.map(x => ticketLi(x.r, 'a PRESENCIAL ' + esc(cuando(x.ts)), 'due')).join('')}</ul>` : '')
     + (mat.enMaterial.length ? `<div class="dnote" style="margin:6px 0 4px">En PTE. MOVER MATERIAL</div><ul class="tlist">${mat.enMaterial.map(x => ticketLi(x.r, x.ts ? 'desde ' + esc(cuando(x.ts)) : '')).join('')}</ul>` : '');
 }
+// ===== Mi día como mesa de trabajo: cifras del día · Ahora · Tu equipo · Seguimiento =====
+// Ahora: lo urgente (queHacerLista + Sin asignar de tu zona) con su acción. Asignar va por asignarLote (confirmación,
+// comprobación y sin reintentos), al ★ de recomendar y, si ya va cerca otro día, para ese día.
+const AHORA_MAX = 8;
+// Mañana listo usa funciones de ajustes.js: en el primer pintado (antes de cargarlo) esa parte se deja para el siguiente
+const mananaPuede = () => typeof sinCerrarHoy === 'function' && typeof revisionPendientes === 'function';
+let ahoraTodas = false, novTipo = '';
+function ahoraLista() {
+  const l = queHacerLista(), ks = new Set(l.map(x => tkey(x.r)));
+  sinListas().mias.forEach(r => { if (!ks.has(tkey(r))) l.push({ r, peso: 50, motivo: 'Sin asignar en tu zona' }); });
+  return l.sort((a, b) => b.peso - a.peso);
+}
+function ahoraFila(x) {
+  const r = x.r, k = tkey(r), niv = x.peso >= 85 ? 3 : x.peso >= 70 ? 2 : 1, lugar = [r.poblacion].filter(v => v && v !== 'NULL').join('');
+  let rec = null, acc = '';
+  if (esPool(r)) {
+    rec = (recomendar(r, new Date()) || [])[0] || null;
+    if (rec && puedePlanificar()) acc = `<button class="btn sm pri" onclick="ahoraAsignar('${jsq(k)}','${jsq(rec.op)}')" title="Pide confirmación antes de guardar en ATGO">Asignar a ${esc(rec.op)}</button>`;
+  }
+  const recTx = rec ? ` · ★ <b>${esc(rec.op)}</b> ${esc(rec.sede ? 'misma sede' : rec.cerca ? cercaTexto(rec.cerca) : rec.carga ? plural(rec.carga, 'visita') + ' hoy' : 'libre hoy')}` : '';
+  return `<div class="ah-it n${niv}"><span class="qh-dot n${niv}"></span>
+    <div class="ah-tx"><div class="ah-l1"><a href="#" class="mono" onclick="openTicket('${jsq(k)}');return false">${esc(String(r.num).slice(-6))}</a> <b>${esc(r.descSede || r.descCliente || '—')}</b>${lugar ? ' · ' + esc(lugar) : ''}${esPool(r) ? '' : ' · ' + esc(cleanInitials(r.operario))}</div>
+      <div class="ah-m">${esc(x.motivo)}${recTx}</div></div>
+    <div class="ah-acc">${acc}<button class="btn sm" onclick="openTicket('${jsq(k)}')">Ficha</button></div></div>`;
+}
+// Primero lo que está por asignar en tu zona (se resuelve con un clic), después los riesgos
+function ahoraHtml() {
+  if (!mananaPuede()) return '';
+  const l = ahoraLista(), por = l.filter(x => esPool(x.r)), riesgo = l.filter(x => !esPool(x.r));
+  if (!l.length) return `<div class="tarea-ok">${ico('ok')} Nada urgente ahora mismo.</div>`;
+  const vis = ahoraTodas ? riesgo : riesgo.slice(0, Math.max(3, AHORA_MAX - por.length));
+  return `${por.length ? `<div class="ah-g">Por asignar · ${por.length}</div><div class="ah-lista">${por.map(ahoraFila).join('')}</div>` : ''}
+    ${riesgo.length ? `<div class="ah-g">Riesgos · ${riesgo.length}</div><div class="ah-lista">${vis.map(ahoraFila).join('')}</div>` : ''}
+    ${riesgo.length > vis.length || ahoraTodas ? `<button class="btn sm ghost ah-mas" onclick="ahoraTodas=!ahoraTodas;renderDia(true)">${ahoraTodas ? 'Ver menos' : 'Ver los ' + riesgo.length + ' riesgos'}</button>` : ''}`;
+}
+async function ahoraAsignar(k, op) {
+  const r = ticketDe(k); if (!r) return;
+  const rec = (recomendar(r, new Date()) || []).find(x => x.op === op), f = rec && rec.cerca ? isoHoy(parseEs(rec.cerca.f)) : '';
+  const res = await asignarLote([{ key: k, codOpe: op, ...(f ? { fechaVisita: f } : {}) }], 'Asignar en ATGO');
+  if (res && res.okKeys.length) { quitarDeSinAsignar(res.okKeys); renderDia(true); }
+}
+// Cifras del día: cada una lleva a su vista
+function diaCifrasHtml(cads, cadV, cadU, sin) {
+  if (!mananaPuede()) return '';
+  const ru = rutaHoy().filter(x => TECNICOS.includes(cleanInitials(x.op))), hechas = ru.filter(x => x.st === 'd' || x.st === 't').length, curso = ru.filter(x => x.st === 'c').length;
+  const olv = sinListas().mias.filter(olvidada).length, man = mananaPuede() ? mananaComprobaciones() : null, faltan = man ? man.lista.filter(x => x.n).length : 0;
+  const A = typeof asigListas === 'function' && asigDatos ? asigListas() : null;
+  const it = (cls, fn, tit, n, sub, extra) => `<button class="dk ${cls}" onclick="${fn}"><span class="dk-t">${tit}</span><b>${n}</b><span class="dk-s">${sub}</span>${extra || ''}</button>`;
+  return `<div class="dia-kpi">
+    ${it(ru.length && hechas === ru.length ? 'ok' : '', "showTab('inc')", 'Visitas de hoy', ru.length ? `${hechas}<small>/${ru.length}</small>` : '—', ru.length ? (curso ? curso + ' en curso' : hechas === ru.length ? 'todas hechas' : (ru.length - hechas) + ' por hacer') : 'sin visitas enrutadas', ru.length ? `<span class="dk-bar"><i style="width:${Math.round(hechas * 100 / ru.length)}%"></i></span>` : '')}
+    ${it(sin ? 'alta' : 'ok', "showTab('sin')", 'Sin asignar', sin, sin ? 'en tu zona' + (olv ? ` · ${olv} ⏰` : '') : 'nada en tu zona')}
+    ${it(cadV ? 'alta' : cadU ? 'media' : 'ok', "diaAbrir('tCad')", 'Caducidades', cadV + cadU, cads.length ? [cadV && plural(cadV, 'vencida'), cadU && cadU + ' en 24 h', (cads.length - cadV - cadU) && (cads.length - cadV - cadU) + ' en 48 h'].filter(Boolean).join(' · ') : 'ninguna en 48 h')}
+    ${A ? it(A.pendHoy ? 'media' : 'ok', "sinVista='asig';showTab('sin')", 'Asignadas hoy', A.pendHoy, A.pendHoy ? 'sin revisar' : 'todo revisado') : ''}
+    ${man ? it(faltan ? (horaPasada('15:00') ? 'media' : '') : 'ok', 'abrirMananaListo()', 'Mañana ' + esc(DIAS[man.M.getDay()]), faltan || ico('ok'), faltan ? (faltan === 1 ? 'falta 1 cosa' : `faltan ${faltan} cosas`) : plural(man.visitas, 'visita') + ' · listo') : ''}
+  </div>`;
+}
+function diaAbrir(id) { if (pliegues[id]) plegar(id, false); const s = document.getElementById(id); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+// Tu equipo: solo lo que pide atención (sin actividad, no disponibles con incidencias, sobrecargas y solapes) y mañana
+function equipoAvisos() {
+  const out = [], ruta = rutaHoy().filter(x => TECNICOS.includes(cleanInitials(x.op)));
+  if (horaPasada(tecCfg.inactHora || '11:00')) [...new Set(ruta.map(x => cleanInitials(x.op)))].forEach(op => {
+    const l = ruta.filter(x => cleanInitials(x.op) === op);
+    if (l.every(x => x.st === 'p')) out.push({ n: 'alta', op, t: `no ha iniciado ninguna de sus ${plural(l.length, 'visita')}`, k: tkey(l[0].r) });
+  });
+  TECNICOS.forEach(op => { if (!noDisponible(op)) return; const l = rows.filter(r => cleanInitials(r.operario) === op); if (l.length) out.push({ n: 'alta', op, t: `${ausenciaTexto(op)} con ${plural(l.length, 'incidencia')} por reasignar`, go: 'inc' }); });
+  conflictos(todayStr()).forEach(c => out.push({ n: 'media', op: c.op, t: c.texto, k: c.keys[0] }));
+  return out;
+}
+function equipoHtml() {
+  if (!mananaPuede()) return '';
+  const av = equipoAvisos(), man = mananaComprobaciones(), f = ddmmyyyy(man.M);
+  const libres = TECNICOS.filter(op => !noDisponible(op, man.M) && !rows.some(r => r.fVisita === f && esPresencial(r) && cleanInitials(r.operario) === op));
+  const sinHora = rows.filter(r => r.fVisita === f && esPresencial(r) && TECNICOS.includes(cleanInitials(r.operario)) && !r.desdeHora).length;
+  const faltan = man.lista.filter(x => x.n);
+  const avHtml = av.length ? `<ul class="eq-l">${av.map(a => `<li class="${a.n}"><button onclick="${a.k ? `openTicket('${jsq(a.k)}')` : "showTab('inc')"}"><b>${esc(a.op)}</b><span>${esc(a.t)}</span></button></li>`).join('')}</ul>`
+    : `<div class="tarea-ok">${ico('ok')} Equipo en orden: todos trabajando y sin solapes ni sobrecargas.</div>`;
+  return `<div class="eq-card">${avHtml}</div>
+    <div class="eq-card eq-man"><div class="eq-mh"><b>Mañana · ${esc(diaLargo(man.M))}</b><span>${plural(man.visitas, 'visita')}</span></div>
+      <ul class="eq-ml">
+        <li class="${libres.length ? 'media' : 'ok'}">${libres.length ? `<b>Sin ruta (${libres.length}):</b> ${esc(libres.slice(0, 8).join(', '))}${libres.length > 8 ? ' y ' + (libres.length - 8) + ' más' : ''}` : 'Todos tus técnicos tienen ruta'}</li>
+        ${sinHora ? `<li class="media">${plural(sinHora, 'visita')} sin hora</li>` : ''}
+        ${faltan.map(x => `<li class="alta">${x.n} · ${esc(x.t.toLowerCase())}</li>`).join('')}
+      </ul>
+      <button class="btn sm" onclick="abrirMananaListo()">Mañana listo${faltan.length ? ' · faltan ' + faltan.length : ' ✓'}</button></div>`;
+}
+// Piloto (modo sombra), si hay servidor
+function pilotoHtml() {
+  const d = typeof srvUltimo !== 'undefined' && srvUltimo && srvUltimo.ok ? srvUltimo.d : null, so = d && d.sombra;
+  if (!so) return '';
+  const h = so.hoy || {}, pct = h.conProp ? Math.round(h.top1 * 100 / h.conProp) : null, A = typeof asigListas === 'function' && asigDatos ? asigListas() : null;
+  return `<button class="eq-card pil" onclick="srvAbrir(event)" title="⚙ › Servidor › Modo sombra">
+    <span class="pil-t">${ico('rayo')} Piloto · modo sombra</span>
+    <span class="pil-n">${pct == null ? '—' : pct + ' %'}<small>${pct == null ? 'aún sin comparar hoy' : `acierta el primero (${h.top1} de ${h.conProp} hoy)`}</small></span>
+    <span class="pil-s">${plural(so.activas || 0, 'propuesta')} abierta${so.activas === 1 ? '' : 's'}${A && A.pendHoy ? ` · ${A.pendHoy} asignadas sin revisar` : ''}</span></button>`;
+}
+const NOV_TIPOS = { nuevo: 'nuevas', tecnico: 'reasignadas', estado: 'de estado', visita: 'visitas movidas', salio: 'salieron', comentario: 'comentarios', ruta: 'rutas cambiadas' };
 function renderDia(force) {
   const root = document.getElementById('viewDia');
   if (!force && typeof ocupado === 'function' && ocupado()) { refrescoPendiente = true; return; }   // se repinta al soltar el campo (app.js)
@@ -739,23 +835,33 @@ function renderDia(force) {
   ].filter(Boolean).sort((a, b) => TAREA_NIV.indexOf(a.n) - TAREA_NIV.indexOf(b.n));
   const urg = tareas.filter(x => x.n === 'alta').length;
   const resumen = !tareas.length ? 'Todo al día' : `${plural(tareas.length, 'cosa')} pendiente${tareas.length === 1 ? '' : 's'}${urg ? ` · ${urg} urgente${urg === 1 ? '' : 's'}` : ''}`;
-  const feed = eventos.filter(e => novFiltro === 'nv' ? !e.visto : novFiltro === 'hoy' ? isoHoy(new Date(e.ts)) === isoHoy() : true).slice(0, 80);
+  const feedBase = eventos.filter(e => novFiltro === 'nv' ? !e.visto : novFiltro === 'hoy' ? isoHoy(new Date(e.ts)) === isoHoy() : true);
+  const porTipo = {}; feedBase.forEach(e => { porTipo[e.tipo] = (porTipo[e.tipo] || 0) + 1; });
+  if (novTipo && !porTipo[novTipo]) novTipo = '';
+  const feed = feedBase.filter(e => !novTipo || e.tipo === novTipo).slice(0, 80);
+  // Todo visto: se enseñan los últimos cambios de hoy, atenuados
+  const ultimos = !feedBase.length && novFiltro === 'nv' ? eventos.filter(e => isoHoy(new Date(e.ts)) === isoHoy()).slice(0, 5) : [];
+  const evLi = e => `<li class="${e.visto ? '' : 'nv'}${evImportante(e) ? ' imp' : ''}" data-key="${esc(e.tipo === 'ruta' ? '' : e.key)}" ${e.tipo === 'ruta' ? 'data-go="man"' : ''}>
+          <span class="t">${esc(cuando(e.ts))}</span>
+          <span class="w">${e.num ? `<b class="mono">${esc(e.num)}</b> · ` : ''}${esc(e.op)}${e.sede ? ' · ' + esc(e.sede) : ''}</span>
+          <span class="x tipo-${e.tipo}">${esc(evTexto(e))}</span></li>`;
   root.innerHTML = `<div class="dia-wrap">
     <p class="dia-hola dn-solo">${ahora.getHours() < 14 ? 'Buenos días' : ahora.getHours() < 21 ? 'Buenas tardes' : 'Buenas noches'}</p>
     <div class="dia-top"><h1>${esc(fecha)}</h1><span class="dia-res${urg ? ' urg' : tareas.length ? '' : ' ok'}">${tareas.length ? '' : ico('ok') + ' '}${esc(resumen)}</span></div>
     ${herramientasDiaHtml()}
-    <div class="dia-ca"><h3 class="dia-tit dn-solo">Pendiente</h3>
+    ${diaCifrasHtml(cads, cadV, cadU, sin)}
+    <div class="dia-ca"><h3 class="dia-tit">Ahora</h3>${ahoraHtml()}
+    <h3 class="dia-tit">Pendiente por tipo</h3>
     <div class="tareas">${tareas.length ? tareas.map(tareaHtml).join('') : `<div class="tarea-ok">${ico('ok')} Nada pendiente: sin caducidades ni incidencias sin asignar.</div>`}</div></div>
-    <div class="dia-cb"><h3 class="dia-tit">Seguimiento</h3>
+    <div class="dia-eq"><h3 class="dia-tit">Tu equipo</h3>${equipoHtml()}</div>
+    <div class="dia-cb"><h3 class="dia-tit">Seguimiento</h3>${pilotoHtml()}
     <section class="dsec" id="secNov">
       <div class="dsh"><h2>Novedades</h2><small>${nv.length ? `<b class="dia-nv">${nv.length} sin ver</b> · ` : ''}${evHoy} hoy</small>
         <span class="seg mini">${[['nv', 'Sin ver'], ['hoy', 'Hoy'], ['all', 'Todo']].map(([v, l]) => `<button class="segb${novFiltro === v ? ' on' : ''}" onclick="novFiltro='${v}';renderDia()">${l}</button>`).join('')}</span>
         ${nv.length ? '<button class="btn sm ghost" onclick="marcarVistos();renderDia()">Marcar todo visto</button>' : ''}</div>
-      ${feed.length ? `<ul class="feed">${feed.map(e => `<li class="${e.visto ? '' : 'nv'}${evImportante(e) ? ' imp' : ''}" data-key="${esc(e.tipo === 'ruta' ? '' : e.key)}" ${e.tipo === 'ruta' ? 'data-go="man"' : ''}>
-          <span class="t">${esc(cuando(e.ts))}</span>
-          <span class="w">${e.num ? `<b class="mono">${esc(e.num)}</b> · ` : ''}${esc(e.op)}${e.sede ? ' · ' + esc(e.sede) : ''}</span>
-          <span class="x tipo-${e.tipo}">${esc(evTexto(e))}</span></li>`).join('')}</ul>`
-        : `<div class="dempty">${segSnap.start ? (novFiltro === 'nv' ? 'Todo visto. Despacho compara cada actualización de ATGO y te muestra aquí lo que cambie.' : 'Sin cambios en este periodo.') : 'Empezará a detectar cambios en la próxima actualización de ATGO.'}</div>`}
+      ${Object.keys(porTipo).length > 1 ? `<div class="nov-tipos">${Object.keys(NOV_TIPOS).filter(t => porTipo[t]).map(t => `<button class="nov-t${novTipo === t ? ' on' : ''}" aria-pressed="${novTipo === t}" onclick="novTipo=novTipo==='${t}'?'':'${t}';renderDia()"><b>${porTipo[t]}</b> ${NOV_TIPOS[t]}</button>`).join('')}</div>` : ''}
+      ${feed.length ? `<ul class="feed">${feed.map(evLi).join('')}</ul>`
+        : `<div class="dempty">${segSnap.start ? (novFiltro === 'nv' ? 'Todo visto.' + (ultimos.length ? ' Lo último de hoy:' : ' Despacho compara cada actualización de ATGO y te muestra aquí lo que cambie.') : 'Sin cambios en este periodo.') : 'Empezará a detectar cambios en la próxima actualización de ATGO.'}</div>${ultimos.length ? `<ul class="feed vistos">${ultimos.map(evLi).join('')}</ul>` : ''}`}
     </section></div>
   </div>`;
   aplicarPliegues(root);

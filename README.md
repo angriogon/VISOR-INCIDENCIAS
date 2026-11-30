@@ -48,9 +48,14 @@ Web: **https://angriogon.github.io/VISOR-INCIDENCIAS/**. Son archivos estáticos
 
 ### Mi día
 
-Arriba, la fecha y cuántas cosas quedan pendientes (y cuántas urgentes).
+Arriba, la fecha y cuántas cosas quedan pendientes (y cuántas urgentes). Debajo, las **cifras del día**, que se pueden pulsar: visitas de hoy hechas (con barra), Sin asignar de tu zona, Caducidades, Asignadas sin revisar (con servidor) y Mañana.
 
-**Herramientas** (botones con icono; el número dice cuántas tiene y se ponen en rojo si hay algo que atender):
+En pantallas anchas, tres columnas (dos en portátil, una en tablet):
+- **Ahora:** primero **Por asignar** (Sin asignar de tu zona con su ★ recomendado y **Asignar a…**, que pide confirmación como siempre y, si el técnico ya va cerca otro día, pone ese día) y después **Riesgos** (lo de «Qué hacer ahora»). Debajo, **Pendiente por tipo** con sus listas.
+- **Tu equipo:** solo lo que pide atención: técnicos sin actividad a la hora del aviso, no disponibles con incidencias, sobrecargas y solapes de hoy. Si no hay nada, «Equipo en orden». Y **Mañana**: técnicos sin ruta, visitas sin hora y lo que falta de «Mañana listo».
+- **Seguimiento:** el **piloto** (acierto de hoy del modo sombra, propuestas abiertas y asignadas sin revisar) y **Novedades**, con botones por tipo (nuevas, reasignadas, de estado…) para filtrar. Con todo visto, enseña lo último de hoy atenuado.
+
+**Herramientas** (en el diseño nuevo, en el menú lateral; en el clásico, botones encima de las cifras; el número dice cuántas tiene y se ponen en rojo si hay algo que atender):
 - **Qué hacer ahora:** lo que corre más riesgo, de más a menos urgente.
 - **Revisión de la mañana** (también en Control): incidencias sin cerrar, en cualquier estado, con fecha de visita de los últimos 7 días, agrupadas por día y con lo que hizo el técnico según el hilo. En cada DSP, las de sus técnicos; en COORD, todas, asignadas o no. Se pueden abrir, marcar como revisadas (vuelven mañana si siguen abiertas), replanificar en bloque o recordar por WhatsApp.
 - **Mañana listo:** lo que falta por dejar resuelto para el próximo laborable (en rojo a partir de las 15:00).
@@ -59,7 +64,7 @@ Arriba, la fecha y cuántas cosas quedan pendientes (y cuántas urgentes).
 - **Propuesta del día:** reparte lo pendiente de asignar de tu zona; se revisa y se aplica con confirmación.
 - **Copiar resumen** del día e **Informe semanal**, con histórico de 8 semanas.
 
-**Pendiente:** solo sale lo que tiene algo, de más a menos urgente (rojo, ámbar, gris). Las que tienen lista se despliegan al pulsarlas; las demás llevan a donde se resuelven:
+**Pendiente por tipo:** solo sale lo que tiene algo, de más a menos urgente (rojo, ámbar, gris). Las que tienen lista se despliegan al pulsarlas; las demás llevan a donde se resuelven:
 - Caducidades vencidas y de las próximas 48 h, solo de PRESENCIAL, PTE. MOVER MATERIAL y MATERIAL PTE. FABRICANTE (en el resto de estados la caducidad no cuenta).
 - Sin asignar de tu zona (→ Sin asignar). Las rutas no hace falta enviarlas: los técnicos las ven en ATGO desde el móvil (el WhatsApp de Planificación sigue disponible si quieres mandarla).
 - **Sedes con 2 técnicos:** una misma sede o dirección con incidencias en PRESENCIAL de dos técnicos distintos; las del mismo día, primero.
