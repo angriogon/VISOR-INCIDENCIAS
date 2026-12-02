@@ -417,9 +417,9 @@ function detectarComentarios(key, prev, nuevo) {
   const nuevos = nuevo.items.filter(i => (i.ts || 0) > maxPrev && i.t && !HILO_SISTEMA.some(re => re.test(i.t.trim())) && !disp.includes(cleanInitials(i.u)) && !/administrador/i.test(i.u));
   if (!nuevos.length) return;
   const r = ticketDe(key) || {};
-  const evs = nuevos.map(i => ({ id: hash('com' + key + i.ts), ts: Date.now(), key, num: r.num || key, tipo: 'comentario', de: '', a: i.t.replace(/\s+/g, ' ').slice(0, 200), op: cleanInitials(i.u), autor: nombreCorto(i.n, i.u), sede: r.descSede || '', cli: r.descCliente || '', f: r.fVisita || '', visto: false }));
+  const evs = nuevos.map(i => ({ id: hash('com' + key + i.ts), ts: Date.now(), key, num: r.num || key, tipo: 'comentario', de: '', a: i.t.replace(/\s+/g, ' ').slice(0, 200), op: cleanInitials(i.u), tec: cleanInitials(r.operario || ''), autor: nombreCorto(i.n, i.u), sede: r.descSede || '', cli: r.descCliente || '', f: r.fVisita || '', visto: false }));
   eventos = [...evs, ...eventos].slice(0, 600); lsSet(EVT_KEY, eventos);
-  if (avisos.comentarios !== false) notificarLista(evs.map(e => ({ num: e.num, op: e.op, a: 'Comentario: ' + e.a.slice(0, 120) })));
+  if (avisos.comentarios !== false) notificarLista(eventosPerfil(evs).map(e => ({ num: e.num, op: e.op, a: 'Comentario: ' + e.a.slice(0, 120) })));
   updateDiaBadge();
 }
 

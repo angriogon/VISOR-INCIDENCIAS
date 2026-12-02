@@ -154,9 +154,28 @@ function evTexto(e) {
 function evImportante(e) {
   return e.tipo === 'comentario' || (e.tipo === 'nuevo' && esMio(e.op)) || (e.tipo === 'tecnico' && esMio(e.a)) || norm(e.a) === norm('ESCALADO TIER1') || e.tipo === 'ruta';
 }
-function noVistos() { return eventos.filter(e => !e.visto); }
+// Novedades del dispatcher seleccionado: el ticket es (o era, o pasa a ser) de un técnico de su perfil, o es una
+// Sin asignar de sus zonas. Los comentarios cuentan por el técnico del ticket, no por quien comenta. COORD lo ve todo.
+function opDelPerfil(op) {
+  const o = cleanInitials(op || ''); if (!o) return false;
+  if (OPERARIOS.includes(o)) return true;
+  const z = typeof zonaComodin === 'function' && zonaComodin(o);
+  return !!z && ZONAS_TEC.some(x => x.nombre === z);
+}
+function eventosPerfil(lista) {
+  const l = lista || eventos;
+  if (typeof esCoord !== 'function' || esCoord() || typeof poolRows === 'undefined') return l;
+  const tk = new Map([...poolRows, ...rows].map(r => [tkey(r), r]));
+  return l.filter(e => {
+    const r = tk.get(e.key);
+    if (r && opDelPerfil(r.operario)) return true;
+    if (r && typeof esMiZonaPool === 'function' && zonaComodin(r.operario) && esMiZonaPool(r)) return true;
+    return [e.tec, e.tipo === 'comentario' ? '' : e.op, e.tipo === 'tecnico' && e.de, e.tipo === 'tecnico' && e.a].some(opDelPerfil);
+  });
+}
+function noVistos() { return eventosPerfil().filter(e => !e.visto); }
 function marcarVistos(key) {
-  let n = 0; eventos.forEach(e => { if (!e.visto && (!key || e.key === key)) { e.visto = true; n++; } });
+  let n = 0; (key ? eventos : eventosPerfil()).forEach(e => { if (!e.visto && (!key || e.key === key)) { e.visto = true; n++; } });   // «todo visto»: solo lo del perfil
   if (n) { lsSet(EVT_KEY, eventos); updateDiaBadge(); }
 }
 
@@ -164,7 +183,7 @@ function marcarVistos(key) {
 async function notificar(list) {
   if (!avisos.on || !('Notification' in window) || Notification.permission !== 'granted') return;
   const M = ddmmyyyy(nextWorkday());
-  const rel = list.filter(e =>
+  const rel = eventosPerfil(list).filter(e =>
     (avisos.miNombre && ((e.tipo === 'nuevo' && esMio(e.op)) || (e.tipo === 'tecnico' && esMio(e.a)))) ||
     (avisos.escalado && norm(e.a) === norm('ESCALADO TIER1')) ||
     (avisos.ruta && (e.tipo === 'ruta' || ((e.f === M || e.deF === M) && e.tipo !== 'nuevo'))) ||
@@ -625,7 +644,7 @@ function copiarResumenJornada() {
   const ahora = new Date(), hoy = isoHoy();
   const cnt = (list, f) => { const c = {}; list.forEach(x => { const k = f(x); c[k] = (c[k] || 0) + 1; }); return c; };
   const fmt = c => Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
-  const evHoy = eventos.filter(e => isoHoy(new Date(e.ts)) === hoy);
+  const evHoy = eventosPerfil().filter(e => isoHoy(new Date(e.ts)) === hoy);
   const M = nextWorkday(), fM = ddmmyyyy(M);
   const visM = rows.filter(r => esPresencial(r) && r.fVisita === fM && TECNICOS.includes(cleanInitials(r.operario)));
   const opsM = new Set(visM.map(r => r.operario));
@@ -837,7 +856,7 @@ function renderDia(force) {
   }
   const nv = noVistos(), mio = rows.filter(r => esMio(r.operario));
   const M = nextWorkday();
-  const evHoy = eventos.filter(e => isoHoy(new Date(e.ts)) === isoHoy()).length;
+  const evPerfil = eventosPerfil(), evHoy = evPerfil.filter(e => isoHoy(new Date(e.ts)) === isoHoy()).length;
   const mat = material(), cads = caducidadesProximas(), sin = sinListas().mias.length;
   const cadV = cads.filter(x => cadNivel(x.c) === 'venc').length, cadU = cads.filter(x => cadNivel(x.c) === 'urg').length;
   const confSedes = conflictosSede(), confSedesDia = confSedes.filter(c => c.mismoDia.length).length, cM = conflictos(ddmmyyyy(M));
@@ -854,12 +873,12 @@ function renderDia(force) {
   ].filter(Boolean).sort((a, b) => TAREA_NIV.indexOf(a.n) - TAREA_NIV.indexOf(b.n));
   const urg = tareas.filter(x => x.n === 'alta').length;
   const resumen = !tareas.length ? 'Todo al día' : `${plural(tareas.length, 'cosa')} pendiente${tareas.length === 1 ? '' : 's'}${urg ? ` · ${urg} urgente${urg === 1 ? '' : 's'}` : ''}`;
-  const feedBase = eventos.filter(e => novFiltro === 'nv' ? !e.visto : novFiltro === 'hoy' ? isoHoy(new Date(e.ts)) === isoHoy() : true);
+  const feedBase = evPerfil.filter(e => novFiltro === 'nv' ? !e.visto : novFiltro === 'hoy' ? isoHoy(new Date(e.ts)) === isoHoy() : true);
   const porTipo = {}; feedBase.forEach(e => { porTipo[e.tipo] = (porTipo[e.tipo] || 0) + 1; });
   if (novTipo && !porTipo[novTipo]) novTipo = '';
   const feed = feedBase.filter(e => !novTipo || e.tipo === novTipo).slice(0, 80);
   // Todo visto: se enseñan los últimos cambios de hoy, atenuados
-  const ultimos = !feedBase.length && novFiltro === 'nv' ? eventos.filter(e => isoHoy(new Date(e.ts)) === isoHoy()).slice(0, 5) : [];
+  const ultimos = !feedBase.length && novFiltro === 'nv' ? evPerfil.filter(e => isoHoy(new Date(e.ts)) === isoHoy()).slice(0, 5) : [];
   const evLi = e => `<li class="${e.visto ? '' : 'nv'}${evImportante(e) ? ' imp' : ''}" data-key="${esc(e.tipo === 'ruta' ? '' : e.key)}" ${e.tipo === 'ruta' ? 'data-go="man"' : ''}>
           <span class="t">${esc(cuando(e.ts))}</span>
           <span class="w">${e.num ? `<b class="mono">${esc(e.num)}</b> · ` : ''}${esc(e.op)}${e.sede ? ' · ' + esc(e.sede) : ''}</span>
