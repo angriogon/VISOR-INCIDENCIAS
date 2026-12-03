@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.4.2';
+const MOTOR_VERSION = '0.4.3';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -425,14 +425,30 @@ function leerCuerpo(req, max = 20000) {
     req.on('end', () => { try { ok(t ? JSON.parse(t) : {}); } catch (e) { mal(e); } });
   });
 }
+// Cada equipo (PC, tablet, página sombra) manda cada minuto los técnicos de su perfil. El servidor carga la unión de las
+// listas recibidas en las últimas FUENTE_HORAS y cada PWA se queda con los suyos: antes ganaba el último que hablaba y la
+// carga saltaba de un perfil a otro (y un equipo podía quedarse con 0 incidencias de su perfil).
+const FUENTE_HORAS = 2, MAX_OPS = 200;
+const listaId = l => l.slice().sort().join();
 async function guardarConfig(b) {
   const ops = limpiaOps(b.operarios), perm = limpiaOps(b.permitidos);
-  if (!ops.length || ops.length > 200) return 0;
-  const vieja = leerJson(F.config, {});
+  if (!ops.length || ops.length > MAX_OPS) return 0;
+  const vieja = leerJson(F.config, {}), ahora = Date.now();
   // perfiles: la configuración de la PWA (perfiles, nómina, vacaciones) para la página sombra; si no viene, se conserva
   const perfiles = b.perfiles && typeof b.perfiles === 'object' && b.perfiles.tecs ? b.perfiles : vieja.perfiles;
-  fs.writeFileSync(F.config, JSON.stringify({ operarios: ops, permitidos: perm.length ? perm : ops, at: Date.now(), ...(perfiles ? { perfiles } : {}) }));
-  if ((vieja.operarios || []).slice().sort().join() !== ops.slice().sort().join() && estado.sesion === 'ok') await mandarConfig().catch(e => fallo(e.message));
+  const fuentes = (Array.isArray(vieja.fuentes) ? vieja.fuentes : []).filter(f => f && Array.isArray(f.ops) && ahora - f.at < FUENTE_HORAS * 3600000);
+  const f = fuentes.find(x => listaId(x.ops) === listaId(ops));
+  if (f) f.at = ahora; else fuentes.push({ ops, at: ahora });
+  fuentes.sort((x, y) => y.at - x.at);
+  const union = ls => [...new Set(ls.flat())];
+  while (fuentes.length > 1 && union(fuentes.map(x => x.ops)).length > MAX_OPS) fuentes.pop();   // tope: se quedan las más recientes
+  const todos = union(fuentes.map(x => x.ops));
+  const permitidos = union([perm, todos]);
+  fs.writeFileSync(F.config, JSON.stringify({ operarios: todos, permitidos, fuentes, at: ahora, ...(perfiles ? { perfiles } : {}) }));
+  if (listaId(vieja.operarios || []) !== listaId(todos) && estado.sesion === 'ok') {
+    log('Técnicos a sincronizar:', todos.length, '(' + fuentes.length + (fuentes.length === 1 ? ' lista)' : ' listas)'));
+    await mandarConfig().catch(e => fallo(e.message));
+  }
   return ops.length;
 }
 const limpiaOps = a => [...new Set((Array.isArray(a) ? a : []).map(x => String(x).trim().toUpperCase()).filter(x => /^[A-Z0-9]{2,12}$/.test(x)))];
@@ -452,7 +468,7 @@ http.createServer(async (req, res) => {
       const c = leerJson(F.config, {}), cred = leerJson(F.cred, null);
       return responder(200, {
         ...estado, loginPausaHasta: undefined, ahora: Date.now(), laborable: laborable(), memoriaMB: Math.round(process.memoryUsage().rss / 1048576),
-        credenciales: !!(cred && cred.usuario), usuario: cred && cred.usuario ? cred.usuario : null, tecnicos: (c.operarios || []).length,
+        credenciales: !!(cred && cred.usuario), usuario: cred && cred.usuario ? cred.usuario : null, tecnicos: (c.operarios || []).length, listas: (c.fuentes || []).length,
         historial: resumenHistorial(), sombra: resumenSombra()
       });
     }

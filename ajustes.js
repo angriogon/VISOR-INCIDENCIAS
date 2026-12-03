@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.53.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.54.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.54.0', f: '2026-12-02', l: ['El servidor ya no salta de un perfil a otro: carga a la vez los técnicos de todos los equipos abiertos (PC, tablet) y cada uno ve solo los suyos. Se acaban las cargas que se reiniciaban y los ratos con 0 incidencias.', 'Si ATGO falla un momento (error 502, 503 o 504) o tarda demasiado, se reintenta hasta tres veces antes de rendirse. Si sigue sin responder, el punto se pone en ámbar con «ATGO no responde ahora… se reintenta en 1 min» y sigues viendo la última carga. Recarga la pestaña de ATGO para tenerlo.'] },
   { v: '1.53.0', f: '2026-12-02', l: ['Novedades solo muestra lo del dispatcher seleccionado: tickets de técnicos de tu perfil (o que pasan a serlo o dejan de serlo) y Sin asignar de tus zonas. Los comentarios cuentan por el técnico del ticket, no por quien escribe. El número de «sin ver», «Marcar todo visto» y los avisos de Windows siguen el mismo criterio. COORD lo sigue viendo todo.'] },
   { v: '1.52.0', f: '2026-11-30', l: ['Mi día: cada columna (Ahora, Pendiente por tipo, Tu equipo, Seguimiento) y cada bloque se pliega pulsando su título; los botones de plegar y desplegar de arriba lo hacen con todo.', 'Riesgos: con ✓ marcas uno como visto y no vuelve a salir hasta mañana si sigue igual. También deja de contar en «Qué hacer ahora».'] },
   { v: '1.51.0', f: '2026-11-30', l: ['Mi día renovado: cifras del día arriba (visitas hechas, Sin asignar, Caducidades, Asignadas y Mañana) y tres columnas: Ahora, Tu equipo y Seguimiento.', 'Ahora: lo de tu zona por asignar con su ★ y un botón «Asignar a…» (con confirmación), y debajo los riesgos. Tu equipo: solo lo que pide atención y cómo va mañana. Seguimiento: el piloto y las novedades por tipo.', 'Las herramientas (Qué hacer ahora, Revisión de la mañana, Copiar resumen…) están todas en el menú lateral.'] },
   { v: '1.50.0', f: '2026-11-30', l: ['Sin asignar › Asignadas: lo que sale de «PENDIENTE ASIGNAR» ya no desaparece sin más. Ves a qué técnico y para qué día fue, si lo asignaste tú desde Despacho o se hizo en ATGO, y qué proponía el piloto. Hoy o 7 días, tu zona o todas, y ✓ para marcarlo revisado. Necesita el servidor.'] },
-  { v: '1.49.1', f: '2026-11-30', l: ['Mi día aprovecha toda la pantalla: sin márgenes vacíos a los lados y los botones de herramientas repartidos a lo ancho.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -63,9 +63,10 @@ const ANTERIORES = [
   'Despacho en la tablet o sin extensión con los datos del servidor',
   'Actuar en ATGO desde la tablet a través del servidor',
   'Menú lateral con solo iconos, Técnicos renovado y piloto en modo sombra',
-  'Recomendación por cercanía: primero el técnico con otra visita a menos de 25 km en 7 días, y para ese día'
+  'Recomendación por cercanía: primero el técnico con otra visita a menos de 25 km en 7 días, y para ese día',
+  'Mi día a pantalla completa'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.49.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.49.1';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----

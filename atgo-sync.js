@@ -23,7 +23,7 @@
   const TIMEOUT_MS = 120000;
   // Versión de este script: Despacho la compara con la suya (SYNC_VERSION en app.js) y avisa si esta pestaña
   // sigue con una versión antigua (hay que recargarla). Súbela cuando cambie este archivo.
-  const SYNC_VERSION = '1.42.4';
+  const SYNC_VERSION = '1.42.5';
 
   if (location.hostname !== 'atgo.tier1.es') { alert('Abre primero https://atgo.tier1.es e inicia sesión.'); return; }
 
@@ -57,7 +57,8 @@
     '<button data-x style="font:inherit;background:none;color:#8b98a3;border:1px solid #2c353c;border-radius:6px;padding:2px 7px;cursor:pointer" title="Detener sincronización">✕</button>';
   document.body.appendChild(box);
   const statusEl = box.querySelector('[data-s]');
-  const setStatus = (t, err) => { statusEl.textContent = t; statusEl.style.color = err ? '#ff8a7a' : ''; send({ type: 'atgo-status', text: t, error: !!err }); };
+  // err: rojo (hay que hacer algo); lento: ámbar (ATGO no responde ahora; se reintenta solo)
+  const setStatus = (t, err, lento) => { statusEl.textContent = t; statusEl.style.color = err ? '#ff8a7a' : lento ? '#f0b866' : ''; send({ type: 'atgo-status', text: t, error: !!err, lento: !!lento }); };
   box.querySelector('[data-r]').onclick = () => refreshNow();
   box.querySelector('[data-o]').onclick = () => openPwa(true);
   box.querySelector('[data-x]').onclick = () => { stopped = true; clearTimeout(timer); send({ type: 'atgo-status', text: 'Sincronización detenida', error: true }); box.remove(); delete window.__despachoSync; };
@@ -191,19 +192,22 @@
   async function getPage(op, page, estados) {
     const q = 'estado.in=' + (estados || ESTADOS).join('-') + ',codOpe.equals=' + encodeURIComponent(op);
     const url = '/api/v1/atgo/incidencias/listado?page=' + page + '&size=' + PAGE_SIZE + '&sort=fechaRegistro,asc&q=' + q;
-    for (let intento = 1; intento <= 2; intento++) {
+    for (let intento = 1; intento <= 3; intento++) {
+      if (intento > 1) await new Promise(ok => setTimeout(ok, intento === 2 ? 4000 : 12000));   // ATGO a veces da un 502 suelto
       const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+      const to = setTimeout(() => ctrl.abort(new Error('lento')), TIMEOUT_MS);
       try {
         const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/json' }, signal: ctrl.signal });
         if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Sesión de ATGO caducada. Vuelve a iniciar sesión y pulsa ⟳.'), { fatal: true });
-        if (!r.ok) throw new Error('ATGO respondió ' + r.status);
+        if (!r.ok) throw Object.assign(new Error('ATGO respondió ' + r.status), { pasajero: r.status >= 500 || r.status === 429, status: r.status });
         const d = await r.json();
         // Si Tier1 cambia su web y la respuesta ya no tiene la forma esperada, mejor un aviso claro que datos vacíos
         if (!d || !Array.isArray(d.content)) throw Object.assign(new Error('ATGO ha cambiado: la lista de incidencias no llega con el formato esperado. Avisa para revisar la sincronización.'), { fatal: true });
         return d;
       } catch (e) {
-        if (e.fatal || intento === 2) throw e;
+        // Sin respuesta en TIMEOUT_MS, red caída o error 5xx de ATGO: pasajero (se reintenta y luego se avisa en ámbar)
+        if (!e.fatal && (ctrl.signal.aborted || e.name === 'TypeError' || e.pasajero)) e = Object.assign(e, { pasajero: true, lento: ctrl.signal.aborted });
+        if (e.fatal || intento === 3) throw e;
       } finally { clearTimeout(to); }
     }
   }
@@ -275,7 +279,7 @@
     running = true;
     const t0 = Date.now();
     const found = new Map();
-    let done = 0, firstLoad = !lastPayload;
+    let done = 0, firstLoad = !lastPayload, pasajero = false;
     const yo = ++gen, viva = () => yo === gen && !stopped;
     try {
       setStatus('Cargando 0/' + OPERARIOS.length + ' técnicos…');
@@ -312,12 +316,16 @@
       setStatus(found.size + ' incidencias · ' + hora + ' (' + lastPayload.seconds + ' s) · próxima en ' + refrescoMin() + ' min');
     } catch (e) {
       if (yo === gen) gen++;   // abandona las consultas que siguen en marcha de esta carga
-      setStatus('Error: ' + e.message, true);
+      if (e.pasajero) {
+        pasajero = true;
+        setStatus((e.lento ? 'ATGO tarda en responder' : 'ATGO no responde ahora' + (e.status ? ' (error ' + e.status + ' de su servidor)' : '')) + '. Sigues viendo la última carga; se reintenta en 1 min.', false, true);
+      } else setStatus('Error: ' + e.message, true);
     } finally {
       running = false;
       clearTimeout(timer);
-      // Tras guardar algo en ATGO se pide actualizar: si coincidió con una carga, se repite enseguida
-      if (!stopped) timer = setTimeout(syncOnce, otraVez ? 300 : refrescoMin() * 60000);
+      // Tras guardar algo en ATGO se pide actualizar: si coincidió con una carga, se repite enseguida. Tras un fallo pasajero, en 1 min
+      if (!stopped) timer = setTimeout(syncOnce, otraVez ? 300 : pasajero ? 60000 : refrescoMin() * 60000);
+      pasajero = false;
       otraVez = false;
     }
   }

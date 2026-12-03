@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.7.0';
+const MOVIL_VERSION = '1.7.1';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -270,7 +270,7 @@ async function asignar(k, camb) {
 
 // ---- Estado ----
 let E = { perfil: null, at: 0, tecs: {}, pool: {}, poolDesc: {}, der: {}, salidas: {}, fuera: {}, salidasDia: '', cierres: null, atTecs: 0, rapida: false };   // cierres: los del día elegido en Actividad   // tecs/pool: por operario. der: lo deducido del hilo. fuera: las de hoy que pasaron a otro estado (para Actividad)
-let cargando = false, fin = 0, total = 0, fallos = 0, sesionMala = false, aviso = '', pintaT = null;
+let cargando = false, recargar = false, fin = 0, total = 0, fallos = 0, sesionMala = false, aviso = '', pintaT = null;
 let tab = 'hoy', filtroInc = '', estadoInc = '', zonaInc = '', verMi = true, abiertos = {}, abiertosInc = {}, selSin = null;   // selSin: Set con las marcadas en Sin asignar (null = sin seleccionar)
 function guardar() {
   try {
@@ -285,7 +285,8 @@ function recuperar() {
   if (!E.perfil) E.perfil = perfilInicial();
   if (E.salidasDia !== iso()) { E.salidas = {}; E.fuera = {}; E.salidasDia = iso(); }
 }
-const filas = () => Object.values(E.tecs).flat();
+// Solo los técnicos del perfil elegido (lo guardado o lo que llegue de una carga de otro perfil no se muestra)
+const filas = () => { const s = new Set(opsDe(E.perfil)); return Object.keys(E.tecs).filter(op => s.has(op)).flatMap(op => E.tecs[op]); };
 const pendientes = () => Object.values(E.pool).flat();
 const todas = () => [...filas(), ...pendientes()];
 const ticket = k => todas().find(r => r.key === k) || E.salidas[k] || E.fuera[k] || ((E.cierres && E.cierres.items) || []).find(r => r.key === k) || null;
@@ -432,7 +433,7 @@ function abrirFranjas() {
   m.hidden = false;
 }
 async function cargar(completa) {
-  if (cargando) return;
+  if (cargando) { recargar = true; return; }   // al cambiar de perfil a media carga: se carga el nuevo al terminar
   const rapida = !completa && esRapida() && E.atTecs > 0 && filas().length > 0;   // la primera vez siempre completa
   if (sesionCaducada()) { sesionMala = true; pintar(); return; }
   cargando = true; fin = 0; fallos = 0; sesionMala = false; aviso = ''; pintar();
@@ -446,9 +447,9 @@ async function cargar(completa) {
     // Rápida: los técnicos se quedan de la última carga completa
     const cola = [...(rapida ? [] : ops.map(op => [op, false])), ...comodines.map(op => [op, true])]; total = cola.length; const ok = new Set();
     await Promise.all(Array.from({ length: PARALELO }, async () => {
-      while (cola.length && !sesionMala) {
+      while (cola.length && !sesionMala && perfil === E.perfil) {
         const [op, esPool] = cola.shift();
-        try { const l = await lista(op, esPool ? [10] : codInc); if (esPool) E.pool[op] = l; else { E.tecs[op] = l.filter(enInc); ok.add(op); } }
+        try { const l = await lista(op, esPool ? [10] : codInc); if (perfil !== E.perfil) break; if (esPool) E.pool[op] = l; else { E.tecs[op] = l.filter(enInc); ok.add(op); } }
         catch (e) { if (e.sesion) sesionMala = true; else fallos++; }
         fin++; pintarPronto();
       }
@@ -467,7 +468,9 @@ async function cargar(completa) {
       if (!sesionMala) { E.at = Date.now(); E.rapida = rapida; if (!rapida) E.atTecs = E.at; guardar(); if (!PA.vistoSin) { PA.vistoSin = pendientes().map(r => r.key); sinPrev = new Set(PA.vistoSin); guardarPA(); } }
     }
   } catch (e) { if (e.sesion) sesionMala = true; else aviso = e.name === 'AbortError' ? 'ATGO no responde' : 'No se pudieron cargar los datos'; }
-  cargando = false; pintar();
+  cargando = false;
+  if (recargar) { recargar = false; if (perfil !== E.perfil) { cargar(completa); return; } }
+  pintar();
   if (rapida && PA.dia === 0 && !sesionMala && !cierresAlDia()) cargarCierres();   // fuera de jornada interesan los cierres de hoy
 }
 
@@ -582,7 +585,8 @@ function resumenHoy() {
     const d = E.der[r.key], st = d && d.prog || 'p', lim = horaMin(r.hastaHora || r.desdeHora), late = st === 'p' && lim < 9999 && ahoraMin > lim;
     (porOp[r.operario] = porOp[r.operario] || []).push({ r, st, late });
   });
-  Object.values(E.salidas).forEach(r => { (porOp[r.operario] = porOp[r.operario] || []).push({ r, st: 'd', late: false, salio: true }); });
+  const ops = new Set(opsDe(E.perfil));
+  Object.values(E.salidas).filter(r => ops.has(cleanInitials(r.operario))).forEach(r => { (porOp[r.operario] = porOp[r.operario] || []).push({ r, st: 'd', late: false, salio: true }); });
   return porOp;
 }
 const notaRapida = () => E.rapida && E.atTecs ? `<div class="nota"><span>Visitas e incidencias de las ${hora(E.atTecs)}${iso(new Date(E.atTecs)) === iso() ? '' : ' del ' + new Date(E.atTecs).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })} (carga rápida)</span><button class="mini" data-a="completa">Cargar todo</button></div>` : '';

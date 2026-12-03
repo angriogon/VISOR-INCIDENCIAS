@@ -356,7 +356,7 @@ function applyAtgo(msg, fromCache){
   if (!msg.partial && !fromCache){
     lsSet(ATGO_KEY, msg);
     // Carga hecha con los técnicos de otro perfil (recién cambiado): no se compara, o todo saldría como «Nuevo»
-    const otroPerfil = Array.isArray(msg.ops) && msg.ops.length && !mismaLista(msg.ops);
+    const otroPerfil = Array.isArray(msg.ops) && msg.ops.length && !cubrePerfil(msg.ops);
     hilosTrasCarga(otroPerfil ? [] : trackChanges(rows));   // novedades, avisos, rutas cambiadas e hilos nuevos (dia.js)
     guardarJornada(); revisarSLA();        // informe semanal y caducidades (herramientas.js)
     refreshVisible();
@@ -437,7 +437,7 @@ function recibirDeAtgo(e){
   if (m.type === 'atgo-data'){
     if (forzadoEn && Date.now() - forzadoEn < 120000){ forzadoEn = 0; clearTimeout(forzadoT); toast('ATGO conectado de nuevo ✓', 'ok'); }
     recibirCapacidades(m); configurarAtgo(e.source);
-    if (!m.partial){ ultimaCarga = { s: m.seconds, ops: Array.isArray(m.ops) ? m.ops.length : null, at: m.at }; syncVieja = m.v === SYNC_VERSION ? false : (!m.v || cmpVer(m.v, SYNC_VERSION) < 0) ? 'atgo' : 'app'; if (perfilEsperando && (mismaLista(m.ops) || !m.ops)) perfilListo(); else renderSyncAviso(); }   // sin "ops" = sincronización antigua: manda su aviso de recargar
+    if (!m.partial){ ultimaCarga = { s: m.seconds, ops: Array.isArray(m.ops) ? m.ops.length : null, at: m.at }; syncVieja = m.v === SYNC_VERSION ? false : (!m.v || cmpVer(m.v, SYNC_VERSION) < 0) ? 'atgo' : 'app'; if (perfilEsperando && (cubrePerfil(m.ops) || !m.ops)) perfilListo(); else renderSyncAviso(); }   // sin "ops" = sincronización antigua: manda su aviso de recargar
     if (!m.partial && ocupado() && (!atgoEnCola || Date.now() - atgoEnColaDesde < 4 * 60000)){ if (!atgoEnCola) atgoEnColaDesde = Date.now(); atgoEnCola = m; return; }
     atgoEnCola = null; aplicarDatosAtgo(m);
   }
@@ -446,12 +446,12 @@ function recibirDeAtgo(e){
   else if (m.type === 'atgo-alta') recibirAlta(m);
   else if (m.type === 'atgo-hilo') recibirHilos(m.hilos);
   else if (m.type === 'atgo-estado') recibirEstados(m.estados);
-  else if (m.type === 'atgo-status') setAtgoStatus(String(m.text||''), m.error ? 'err' : '');
+  else if (m.type === 'atgo-status') setAtgoStatus(String(m.text||''), m.error ? 'err' : m.lento ? 'off' : '');   // lento: ATGO no responde ahora (ámbar, se reintenta solo)
   else if (m.type === 'atgo-hello'){ e.source.postMessage({type:'despacho-ready'}, ATGO_ORIGIN); configurarAtgo(e.source); }
 }
 // Versión de la sincronización que espera esta app. Si la pestaña de ATGO trae otra (la cargó antes de una
 // actualización), se avisa de que hay que recargarla. Debe coincidir con SYNC_VERSION de atgo-sync.js.
-const SYNC_VERSION = '1.42.4';
+const SYNC_VERSION = '1.42.5';
 let syncVieja = false;   // 'atgo': la pestaña de ATGO es más antigua · 'app': Despacho es más antiguo · false: iguales
 function cmpVer(a, b){ const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++){ if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; }
 // Borra la copia guardada de Despacho y recarga desde el servidor (notas, perfiles y ajustes no se tocan)
@@ -490,10 +490,11 @@ async function pulsarActualizar(){
 let ultimaCarga = null;   // duración de la última carga de ATGO (se ve en Ajustes › General)
 // Tras cambiar de perfil (o si los datos guardados son de otro perfil) se avisa «Cargando DSPx…» hasta que
 // llega una carga de ATGO hecha con los técnicos de este perfil (la sincronización manda su lista en "ops").
-const mismaLista = l => Array.isArray(l) && l.slice().sort().join() === OPERARIOS.slice().sort().join();
+// La carga vale si trae a todos los técnicos de este perfil (el servidor puede traer además los de otros perfiles: setRows los quita)
+const cubrePerfil = l => Array.isArray(l) && OPERARIOS.every(o => l.includes(o));
 let perfilEsperando = (() => {
   if (ssLee('despacho_perfil_cambiado') === PERFIL) return true;
-  const c = lsGet(ATGO_KEY, null); return !!(c && Array.isArray(c.ops) && !mismaLista(c.ops));
+  const c = lsGet(ATGO_KEY, null); return !!(c && Array.isArray(c.ops) && !cubrePerfil(c.ops));
 })();
 function perfilListo(){ perfilEsperando = false; ssQuita('despacho_perfil_cambiado'); renderSyncAviso(); }
 if (perfilEsperando) setTimeout(() => { if (perfilEsperando) perfilListo(); }, 3 * 60000);   // por si la pestaña de ATGO no responde
