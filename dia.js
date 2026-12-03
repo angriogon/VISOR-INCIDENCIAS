@@ -803,6 +803,13 @@ function diaCifrasHtml(cads, cadV, cadU, sin) {
 // Columna de Mi día plegable (pulsando su título o con «plegar/desplegar todo» de arriba); se recuerda como las demás
 function diaGrupo(id, tit, cuerpo) { return cuerpo ? `<section class="dsec dgrupo" id="${id}"><div class="dsh"><h3 class="dia-tit">${tit}</h3></div><div class="dg-c">${cuerpo}</div></section>` : ''; }
 function diaAbrir(id) { ['gPend', id].forEach(x => { if (plegada(x)) plegar(x, false); }); const s = document.getElementById(id); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+// Libre: técnico del perfil, disponible hoy y sin visitas de hoy pendientes ni en curso (como en Despacho móvil)
+function estaLibre(op, ruta) { const o = cleanInitials(op); return TECNICOS.includes(o) && !noDisponible(o) && !(ruta || rutaHoy()).some(x => cleanInitials(x.op) === o && (x.st === 'p' || x.st === 'c')); }
+function libresAhora(ruta) { if (!rows.length) return []; const ru = ruta || rutaHoy(); return TECNICOS.filter(op => estaLibre(op, ru)).map(op => ({ op, n: ru.filter(x => cleanInitials(x.op) === op).length })); }
+function libresHtml() {
+  const l = libresAhora(); if (!l.length) return '';
+  return `<div class="eq-card"><div class="eq-mh"><b>Libres ahora · ${l.length}</b><span>sin visitas pendientes hoy</span></div><div class="eq-libs">${l.map(x => `<button class="eq-libre" onclick="showTab('sin')" title="Ir a Sin asignar para darle trabajo"><span class="libre-tag">LIBRE</span><b>${esc(x.op)}</b><small>${esc(zonaDe(x.op))} · ${x.n ? 'terminó ' + (x.n === 1 ? 'su visita' : 'sus ' + x.n + ' visitas') : 'sin visitas hoy'}</small></button>`).join('')}</div></div>`;
+}
 // Tu equipo: solo lo que pide atención (sin actividad, no disponibles con incidencias, sobrecargas y solapes) y mañana
 function equipoAvisos() {
   const out = [], ruta = rutaHoy().filter(x => TECNICOS.includes(cleanInitials(x.op)));
@@ -821,8 +828,8 @@ function equipoHtml() {
   const sinHora = rows.filter(r => r.fVisita === f && esPresencial(r) && TECNICOS.includes(cleanInitials(r.operario)) && !r.desdeHora).length;
   const faltan = man.lista.filter(x => x.n);
   const avHtml = av.length ? `<ul class="eq-l">${av.map(a => `<li class="${a.n}"><button onclick="${a.k ? `openTicket('${jsq(a.k)}')` : "showTab('inc')"}"><b>${esc(a.op)}</b><span>${esc(a.t)}</span></button></li>`).join('')}</ul>`
-    : `<div class="tarea-ok">${ico('ok')} Equipo en orden: todos trabajando y sin solapes ni sobrecargas.</div>`;
-  return `<div class="eq-card">${avHtml}</div>
+    : `<div class="tarea-ok">${ico('ok')} Equipo en orden: sin visitas por empezar, solapes ni sobrecargas.</div>`;
+  return `${libresHtml()}<div class="eq-card">${avHtml}</div>
     <div class="eq-card eq-man"><div class="eq-mh"><b>Mañana · ${esc(diaLargo(man.M))}</b><span>${plural(man.visitas, 'visita')}</span></div>
       <ul class="eq-ml">
         <li class="${libres.length ? 'media' : 'ok'}">${libres.length ? `<b>Sin ruta (${libres.length}):</b> ${esc(libres.slice(0, 8).join(', '))}${libres.length > 8 ? ' y ' + (libres.length - 8) + ' más' : ''}` : 'Todos tus técnicos tienen ruta'}</li>

@@ -747,6 +747,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 :root.acc-lectura body{line-height:1.6}
 /* Nómina de técnicos */
 .nm-tag{font-size:11px;color:var(--teal);border:1px solid currentColor;border-radius:999px;padding:0 5px}
+.libre-tag{font-size:11px;font-weight:800;letter-spacing:.5px;color:var(--panel);background:var(--done-tx);border-radius:4px;padding:0 5px;vertical-align:1px}
 .baja-tag{font-size:11px;font-weight:700;color:#fff;background:var(--rojo-aviso);border-radius:4px;padding:0 4px;vertical-align:1px}
 .dim{color:var(--ink-faint)}
 /* Novedades: últimas versiones y resumen de las anteriores */
@@ -1190,6 +1191,9 @@ html.dn .eq-card{border-radius:14px;box-shadow:var(--dn-sombra)}
 .eq-ml li{font-size:12px;color:var(--ink-dim);padding-left:12px;position:relative}
 .eq-ml li::before{content:'';position:absolute;left:0;top:6px;width:6px;height:6px;border-radius:50%;background:var(--done)}
 .eq-ml li.media::before{background:var(--warn)} .eq-ml li.alta::before{background:var(--rojo)}
+.eq-libs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.eq-libre{display:grid;gap:3px;justify-items:start;text-align:left;padding:8px 10px;border:2px solid var(--done-tx);border-radius:10px;background:var(--panel);font:inherit;color:var(--ink);cursor:pointer}
+.eq-libre:hover{background:var(--panel2)} .eq-libre b{font-size:15px} .eq-libre small{font-size:11px;color:var(--ink-dim)}
 .eq-man .btn{justify-self:start}
 .pil{cursor:pointer}
 .pil:hover{border-color:var(--acento)}

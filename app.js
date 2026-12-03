@@ -585,6 +585,7 @@ function render(){
   actualizarPlegar();
   const panel = document.getElementById('groupsPanel');
   const rutaAll = rutaHoy();
+  libresInc = new Set(libresAhora(rutaAll).map(x => x.op));   // etiqueta LIBRE (sin contar el filtro)
   const rutaZona = rutaAll.filter(x => (!zonaSel || zonaDe(x.op) === zonaSel));
   const rutaTec = rutaZona.filter(x => TECNICOS.includes(cleanInitials(x.op)));
   const n = { d: 0, t: 0, c: 0, p: 0 }; rutaTec.forEach(x => n[x.st]++);
@@ -623,6 +624,7 @@ function render(){
   }).join('') + incSelBarHtml();
 }
 
+let libresInc = new Set();
 function tecRow(op, items, ruta, esDisp){
   const tot = ruta.length, d = ruta.filter(x => x.st === 'd').length, t = ruta.filter(x => x.st === 't').length, c = ruta.filter(x => x.st === 'c').length;
   const late = ruta.filter(x => x.late).length;
@@ -637,7 +639,7 @@ function tecRow(op, items, ruta, esDisp){
   return `<div class="tg${isCol(op) ? ' collapsed' : ''}" data-op="${esc(op)}">
     <div class="tg-h" onclick="toggleGroup('${jsq(op)}')">
       <div class="av" style="--c:${colorTec(op)}">${esc(op)}</div>
-      <div class="tg-n"><b>${esc(op)}${noDisponible(op) ? ` <span class="baja-tag" title="${esc(ausenciaTexto(op))} (Ajustes › Técnicos): reasigna sus incidencias">${enBaja(op) ? 'BAJA' : 'VACACIONES'}</span>` : ''}</b><span>${esc(nombreTecnico(ref) || zonaDe(op))}</span></div>
+      <div class="tg-n"><b>${esc(op)}${noDisponible(op) ? ` <span class="baja-tag" title="${esc(ausenciaTexto(op))} (Ajustes › Técnicos): reasigna sus incidencias">${enBaja(op) ? 'BAJA' : 'VACACIONES'}</span>` : !esDisp && libresInc.has(op) ? ' <span class="libre-tag" title="Sin visitas pendientes hoy">LIBRE</span>' : ''}</b><span>${esc(nombreTecnico(ref) || zonaDe(op))}</span></div>
       <div class="tg-m">
         ${esDisp ? '<span class="tg-none">Pendientes de asignar</span>'
           : tot ? `<div class="pbar"><i class="d" style="width:${pc(d)}%"></i><i class="t" style="width:${pc(t)}%"></i><i class="c" style="width:${pc(c)}%"></i></div>`
