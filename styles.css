@@ -1287,6 +1287,35 @@ input.sw:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
 .alm-tabla tbody tr{cursor:pointer}
 .alm-tabla tbody tr:hover{background:var(--panel2)}
 .alm-tabla .num{text-align:right;white-space:nowrap}
+.alm-tabla th button{all:unset;cursor:pointer;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}
+.alm-tabla th button:hover,.alm-tabla th.on button{color:var(--ink)}
+.alm-tabla th button:focus-visible{outline:2px solid var(--marca);outline-offset:2px;border-radius:3px}
+.alm-tabla tr.alm-cat-f td{padding:12px 8px 5px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--marca);border-bottom:1px solid var(--line);cursor:default;background:var(--panel)}
+.alm-tabla tr.alm-cat-f:hover{background:var(--panel)}
+.alm-tabla tr.alm-cat-f small{margin-left:6px;font-weight:500;color:var(--ink-faint)}
+.alm-rep{flex:none;align-self:center;margin-right:6px;min-width:18px;padding:1px 5px;border-radius:999px;background:color-mix(in srgb, var(--warn) 16%, var(--panel));color:var(--warn);font-size:11px;font-weight:700;font-style:normal;text-align:center}
+.alm-chip-rep{border-color:color-mix(in srgb, var(--warn) 55%, var(--line))!important;color:var(--warn)!important}
+.alm-chip-rep.active{background:var(--warn)!important;color:#fff!important}
+.alm-tabla td.num.cero b{color:var(--sin-mat)}
+.alm-tabla td.falta b{color:var(--warn)}
+.alm-rep-b{padding:10px 0;border-bottom:1px solid var(--line)}
+.alm-rep-b:last-child{border-bottom:0}
+.alm-rep-h{all:unset;display:flex;align-items:baseline;gap:8px;width:100%;cursor:pointer;margin-bottom:4px}
+.alm-rep-h b{font-family:ui-monospace,Consolas,monospace}
+.alm-rep-h small{font-size:12px;color:var(--ink-faint)}
+.alm-rep-h span{margin-left:auto;font-size:12px;font-weight:600;color:var(--marca)}
+.alm-rep-h:hover b{color:var(--marca)}
+.alm-rep-h:focus-visible{outline:2px solid var(--marca);outline-offset:2px;border-radius:4px}
+.alm-rep-l{display:grid;grid-template-columns:1fr auto 44px;gap:10px;padding:3px 0;font-size:12.5px;color:var(--ink-dim)}
+.alm-rep-l .mono{font-size:11px;color:var(--ink-faint)}
+.alm-rep-l span:nth-child(2){color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.alm-rep-l span.cero{color:var(--sin-mat);font-weight:600}
+.alm-rep-l b{text-align:right;color:var(--warn)}
+.alm-rep-l.mas{display:block;color:var(--ink-faint)}
+.alm-tec{display:flex;align-items:center;gap:6px;margin:2px 2px 6px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.alm-tec .ico{width:14px;height:14px;color:var(--ink-faint);flex:none}
+.alm-tec input{all:unset;flex:1;min-width:0;font-size:13px;color:var(--ink);text-transform:uppercase}
+.alm-tec input::placeholder{text-transform:none;color:var(--ink-faint)}
 .alm-tabla .num small{display:block;font-size:11px;color:var(--ink-faint)}
 .alm-tabla td.mono{color:var(--ink-dim);font-size:12px;white-space:nowrap}
 .alm-serie{font-style:normal;font-size:10px;font-weight:700;color:var(--ink-faint);border:1px solid var(--line);border-radius:4px;padding:0 3px;margin-left:4px}

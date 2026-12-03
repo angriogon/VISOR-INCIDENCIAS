@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.56.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.57.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.57.0', f: '2026-12-03', l: ['Almacén por categorías, como se trabaja en la compañía: Herramientas y vestuario (HERRA…, pesas PSA… y ropa RL-…), Onsite Carrefour (CRF…), Balanzas (Bizerba, Epelsa y Dibal: B…, E… y D…), Vuela · Guadalinfo (VUELA…), VEIASA · ITV (VEI…) y Otros.', 'La tabla del técnico se ordena pulsando Artículo, Código, Almacén o Uds (otro clic invierte el orden). Encima de la lista, «Siglas del técnico» filtra los técnicos, también en la búsqueda.', 'Reponer: con el stock mínimo de ATGO ves qué le falta a cada técnico y almacén (también lo que está a 0). Botón «Reponer» arriba con todos los de tu perfil, número en ámbar en la lista y filtro «Reponer» en cada técnico, con mínimo y cuánto falta. Recarga la pestaña de ATGO para tenerlo.', 'Vuela · Guadalinfo y VEIASA · ITV solo salen como categoría en DSP1 (clientes de Andalucía); en los demás perfiles van a Otros.'] },
   { v: '1.56.0', f: '2026-12-03', l: ['Nueva sección Almacén (menú lateral, también con la tecla 4): el stock en positivo de cada técnico y de los almacenes de operaciones, por zona. Busca un artículo, un código o un modelo y ves quién lo tiene. Solo consulta: no cambia nada en ATGO.', 'El material se cruza con las incidencias: Despacho lee el modelo del motivo de apertura (p. ej. «Toshiba 4610-1NR») y lo busca en el catálogo de ATGO. En la ficha (Resumen › Material) ves todo lo de ese modelo: el equipo completo, los recambios y los cables, cada uno con su stock y quién lo tiene más cerca. Lo que no tiene stock sale en rojo, y si no hay nada, «SIN MATERIAL»: se atiende igual, a diagnosticar o a reparar sin cambiar el equipo. En Sin asignar, una etiqueta con el modelo y quién tiene el equipo. Al asignar, los técnicos con ese material salen con «tiene material».', 'Fuera Planificación (con el envío de rutas por WhatsApp y los correos del día), Propuesta del día y Copiar resumen. «Mis cambios» pasa al pie del menú lateral y solo se pone en rojo si algo falla. Los teléfonos de los técnicos están ahora en ⚙ › WhatsApp.'] },
   { v: '1.55.0', f: '2026-12-03', l: ['Libres ahora: en Mi día › Tu equipo ves con la etiqueta LIBRE a los técnicos de tu perfil que no tienen visitas pendientes hoy (sin visitas o ya las terminaron). Al pulsar, vas a Sin asignar para darles trabajo. En Incidencias, la etiqueta sale junto a su nombre.', 'Despacho móvil: lo mismo en Hoy, y solo con los técnicos del perfil elegido.'] },
   { v: '1.54.0', f: '2026-12-02', l: ['El servidor ya no salta de un perfil a otro: carga a la vez los técnicos de todos los equipos abiertos (PC, tablet) y cada uno ve solo los suyos. Se acaban las cargas que se reiniciaban y los ratos con 0 incidencias.', 'Si ATGO falla un momento (error 502, 503 o 504) o tarda demasiado, se reintenta hasta tres veces antes de rendirse. Si sigue sin responder, el punto se pone en ámbar con «ATGO no responde ahora… se reintenta en 1 min» y sigues viendo la última carga. Recarga la pestaña de ATGO para tenerlo.'] },
   { v: '1.53.0', f: '2026-12-02', l: ['Novedades solo muestra lo del dispatcher seleccionado: tickets de técnicos de tu perfil (o que pasan a serlo o dejan de serlo) y Sin asignar de tus zonas. Los comentarios cuentan por el técnico del ticket, no por quien escribe. El número de «sin ver», «Marcar todo visto» y los avisos de Windows siguen el mismo criterio. COORD lo sigue viendo todo.'] },
-  { v: '1.52.0', f: '2026-11-30', l: ['Mi día: cada columna (Ahora, Pendiente por tipo, Tu equipo, Seguimiento) y cada bloque se pliega pulsando su título; los botones de plegar y desplegar de arriba lo hacen con todo.', 'Riesgos: con ✓ marcas uno como visto y no vuelve a salir hasta mañana si sigue igual. También deja de contar en «Qué hacer ahora».'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -63,9 +63,10 @@ const ANTERIORES = [
   'Recomendación por cercanía: primero el técnico con otra visita a menos de 25 km en 7 días, y para ese día',
   'Mi día a pantalla completa',
   'Sin asignar › Asignadas: a quién y para qué día fue lo que sale de PENDIENTE ASIGNAR',
-  'Mi día como mesa de trabajo: cifras del día, Ahora, Tu equipo y Seguimiento'
+  'Mi día como mesa de trabajo: cifras del día, Ahora, Tu equipo y Seguimiento',
+  'Mi día plegable y riesgos marcados como vistos hasta mañana'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.51.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.52.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----

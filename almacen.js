@@ -6,7 +6,25 @@
 const ALM_EDAD_MAX = 3 * 3600000;   // más antiguo: se pide de nuevo al abrir Almacén (el servidor lo refresca solo cada 3 h)
 let ALM = null;                     // { at, alms: {cod: info}, lineas: [...], porArt: {codArt: [i]}, porOp: {op: [cod]} }
 let almProg = null, almError = '', almPedidoAt = 0;
-let almVer = { q: '', sel: '', todos: false, tipo: 'todo', fam: '' };   // estado de la pantalla (no se guarda)
+let almVer = { q: '', sel: '', todos: false, tipo: 'todo', cat: '', tec: '', orden: 'cat', asc: true };   // estado de la pantalla (no se guarda)
+
+// ---- Categorías por el código del artículo (como se trabaja en la compañía) ----
+const ALM_CATS = [['herra', 'Herramientas y vestuario'], ['crf', 'Onsite Carrefour'], ['bal', 'Balanzas'], ['vuela', 'Vuela · Guadalinfo'], ['vei', 'VEIASA · ITV'], ['otros', 'Otros']];
+const ALM_CAT_LAB = Object.fromEntries(ALM_CATS);
+const ALM_REP_TIT = 'Artículos con stock mínimo en ATGO que están por debajo: hay que reponerlos (hasta el máximo, si lo tiene)';
+const ALM_CAT_TIT = { herra: 'HERRA…: van kit básico del técnico, pesas de calibración (PSA…) y ropa de trabajo (RL-…)', crf: 'CRF…: proyecto ONSITE Carrefour', bal: 'B…, E… y D…: balanzas Bizerba, Epelsa y Dibal', vuela: 'VUELA…: Puntos Vuela y Guadalinfo (técnicos de Andalucía, DSP1)', vei: 'VEI…: VEIASA, ITV de Andalucía (técnicos de Andalucía, DSP1)', otros: 'El resto de códigos' };
+const almAndalucia = () => typeof PERFIL === 'undefined' || PERFIL === 'DSP1';
+function almCat(cod) {
+  const c = String(cod || '').trim().toUpperCase();
+  if (/^HERRA|^PSA\d|^RL-/.test(c)) return 'herra';
+  if (/^CRF/.test(c)) return 'crf';
+  // Puntos Vuela (y Guadalinfo) y VEIASA son clientes solo de Andalucía: su categoría solo la ve DSP1, que gestiona Andalucía
+  if (/^VUELA/.test(c)) return almAndalucia() ? 'vuela' : 'otros';
+  if (/^VEI/.test(c)) return almAndalucia() ? 'vei' : 'otros';
+  // Bizerba (B + cifras), Epelsa (E + cifras) y Dibal (D…); ENG, EW o BP son licencias y cuotas, no balanzas
+  if (/^[BE]\d|^D/.test(c)) return 'bal';
+  return 'otros';
+}
 
 // ---- Familias de artículos (también sirven para el equipo averiado del ticket) ----
 const ALM_FAMILIAS = [
@@ -60,11 +78,14 @@ function almNombreOp(op) { const n = (perfilCfg.nomina[op] || {}).n; if (n) retu
 function almPoner(d) {
   const alms = {}, porOp = {};
   Object.entries(d.almacenes || {}).forEach(([c, des]) => { alms[c] = almInfo(c, des); });
-  const lineas = [], porArt = {};
+  const lineas = [], porArt = {}, reponer = [];
   (d.filas || []).forEach(f => {
-    const [a, c, desArt, n, r, s] = f; if (!(n > 0)) return;
+    const [a, c, desArt, n, r, s, min, max] = f;
     if (!alms[a]) alms[a] = almInfo(a, '');
-    const i = lineas.push({ a, c, d: desArt, n, r, s, f: almFamilia(desArt), k: almNorm(c + ' ' + desArt), ka: almAlnum(c + desArt) }) - 1;
+    // Por debajo del mínimo (también lo que está a 0): reponer hasta el máximo, o hasta el mínimo si no hay máximo
+    if (min > 0 && !(n >= min)) reponer.push({ a, c, d: desArt, n: n > 0 ? n : 0, min, max: max || 0, falta: Math.max(max || 0, min) - (n > 0 ? n : 0), g: almCat(c) });
+    if (!(n > 0)) return;
+    const i = lineas.push({ a, c, d: desArt, n, r, s, f: almFamilia(desArt), g: almCat(c), k: almNorm(c + ' ' + desArt), ka: almAlnum(c + desArt) }) - 1;
     (porArt[c] = porArt[c] || []).push(i);
   });
   Object.values(alms).forEach(x => {
@@ -72,7 +93,7 @@ function almPoner(d) {
     x.ops.forEach(op => { (porOp[op] = porOp[op] || []).push(x.cod); });
   });
   lineas.forEach(l => { const x = alms[l.a]; x.n++; x.uds += l.n; });
-  ALM = { at: d.at, segundos: d.segundos, fallos: d.fallos || [], alms, lineas, porArt, porOp, cat: almCatalogo(d, porArt, lineas), conCatalogo: Array.isArray(d.articulos) && d.articulos.length > 0 };
+  ALM = { at: d.at, segundos: d.segundos, fallos: d.fallos || [], alms, lineas, porArt, porOp, cat: almCatalogo(d, porArt, lineas), conCatalogo: Array.isArray(d.articulos) && d.articulos.length > 0, reponer, conMinimos: !!d.minimos };
   almMemo = {};
 }
 // Al arrancar: lo guardado en este equipo
@@ -331,7 +352,7 @@ function almFichaHtml(key, r) {
   return `<div class="dw-sec alm-ficha"><div class="dw-h">Material${m.sinMaterial ? ' <span class="alm-tag-sin">SIN MATERIAL</span>' : ''}</div>${kits}${otros}
     <button class="btn sm ghost" onclick="almBuscar('${jsq(m.kits[0].modelo)}')">${ico('caja')} Ver en Almacén</button></div>`;
 }
-function almBuscar(q) { almVer = { ...almVer, q, sel: '', todos: true, fam: '' }; if (fichaKey) closeTicket(); showTab('alm'); }
+function almBuscar(q) { almVer = { ...almVer, q, sel: '', todos: true, cat: '', tec: '' }; if (fichaKey) closeTicket(); showTab('alm'); }
 
 // ---- Pantalla Almacén ----
 function almVisibles() {
@@ -350,6 +371,7 @@ function almEstadoHtml() {
   const p = almProg ? `<span class="alm-prog"><i style="width:${almProg.total ? Math.round(almProg.fin / almProg.total * 100) : 4}%"></i></span>Leyendo almacenes${almProg.total ? ' ' + almProg.fin + '/' + almProg.total : '…'}` : '';
   return p || (ALM ? `Stock de las ${esc(hhmm(ALM.at))}${isoHoy(new Date(ALM.at)) === isoHoy() ? '' : ' del ' + esc(new Date(ALM.at).toLocaleDateString('es-ES'))}${ALM.fallos.length ? ` · ${almPl(ALM.fallos.length)} sin leer` : ''}` : '');
 }
+function almOrden(k) { if (almVer.orden === k) almVer.asc = !almVer.asc; else { almVer.orden = k; almVer.asc = k !== 'n'; } renderAlmacen(); }
 function renderAlmacen() {
   const root = document.getElementById('viewAlm'); if (!root) return;
   if (ALM && Date.now() - ALM.at > ALM_EDAD_MAX && !almProg && Date.now() - almPedidoAt > 10 * 60000 && hiloFuente()) almPedir();
@@ -360,7 +382,7 @@ function renderAlmacen() {
       <div id="almEstado" class="alm-est">${almEstadoHtml()}</div>${almProg ? '' : `<div class="acts" style="justify-content:center"><button class="btn pri" onclick="almPedir(true)">Leer el almacén</button></div>`}</div>`;
     return;
   }
-  const foco = document.activeElement && document.activeElement.id === 'almQ' ? document.activeElement.selectionStart : null;
+  const ae = document.activeElement, focoId = ae && (ae.id === 'almQ' || ae.id === 'almTec') ? ae.id : '', foco = focoId ? ae.selectionStart : null;
   const q = almNorm(almVer.q).split(/\s+/).filter(Boolean);
   const vis = almVisibles(), visSet = new Set(vis.map(a => a.cod));
   // Por técnico (todos sus almacenes juntos) y por almacén de operaciones; agrupados por zona o ciudad
@@ -371,35 +393,59 @@ function renderAlmacen() {
     e.alms.push(a);
   });
   const lineasDe = e => { const s = new Set(e.alms.map(a => a.cod)); return ALM.lineas.filter(l => s.has(l.a)); };
-  Object.values(ent).forEach(e => { const l = lineasDe(e); e.n = l.length; e.hits = q.length ? l.filter(x => almCoincide(x, q)).length : e.n; });
-  const lista = Object.values(ent).filter(e => !q.length || e.hits);
+  Object.values(ent).forEach(e => { const l = lineasDe(e), cs = new Set(e.alms.map(a => a.cod)); e.n = l.length; e.hits = q.length ? l.filter(x => almCoincide(x, q)).length : e.n; e.rep = (ALM.reponer || []).filter(r => cs.has(r.a)); });
+  // Filtro por siglas (o nombre) del técnico; los almacenes de operaciones se filtran por su nombre
+  const tq = almNorm(almVer.tec).trim();
+  const pasaTec = e => !tq || (e.op ? e.alms.some(a => a.ops.some(op => op.startsWith(tq))) || almNorm(almNombreOp(e.op)).includes(tq) : almNorm(e.titulo).includes(tq));
+  const lista = Object.values(ent).filter(e => (!q.length || e.hits) && pasaTec(e));
   const zonasPerfil = ZONAS_TEC.map(z => z.nombre);
   const grupos = {}; lista.forEach(e => { (grupos[e.grupo] = grupos[e.grupo] || []).push(e); });
   const ordenG = Object.keys(grupos).sort((a, b) => ((zonasPerfil.indexOf(a) + 1 || 99) - (zonasPerfil.indexOf(b) + 1 || 99)) || a.localeCompare(b));
   if (almVer.sel && !ent[almVer.sel]) almVer.sel = '';
   const sel = almVer.sel ? ent[almVer.sel] : null;
-  const izq = ordenG.length ? ordenG.map(g => `<div class="alm-g">${esc(g)}<span>${grupos[g].length}</span></div>` + grupos[g].sort((a, b) => (a.tipo === 'tec' ? 0 : 1) - (b.tipo === 'tec' ? 0 : 1) || a.titulo.localeCompare(b.titulo)).map(e => `<button class="alm-it${almVer.sel === e.id ? ' on' : ''}${e.tipo === 'ope' ? ' ope' : ''}${e.op && TECNICOS.includes(e.op) ? ' mio' : ''}" onclick="almVer.sel='${jsq(e.id)}';almVer.fam='';renderAlmacen()">
-      <span class="alm-it-t"><b>${esc(e.titulo)}</b><small>${esc(e.op ? (almNombreOp(e.op) || e.alms.map(a => a.clase).join(' · ')) : e.alms[0].clase + ' · ' + e.alms[0].cod)}</small></span><em>${q.length ? e.hits + '<small>/' + e.n + '</small>' : e.n}</em></button>`).join('')).join('')
-    : `<div class="alm-nada">${q.length ? 'Nadie tiene «' + esc(almVer.q) + '»' + (almVer.todos ? '' : ' en tu perfil') + '.' : 'Sin almacenes con stock.'}</div>`;
+  const izq = ordenG.length ? ordenG.map(g => `<div class="alm-g">${esc(g)}<span>${grupos[g].length}</span></div>` + grupos[g].sort((a, b) => (a.tipo === 'tec' ? 0 : 1) - (b.tipo === 'tec' ? 0 : 1) || a.titulo.localeCompare(b.titulo)).map(e => `<button class="alm-it${almVer.sel === e.id ? ' on' : ''}${e.tipo === 'ope' ? ' ope' : ''}${e.op && TECNICOS.includes(e.op) ? ' mio' : ''}" onclick="almVer.sel='${jsq(e.id)}';almVer.cat='';renderAlmacen()">
+      <span class="alm-it-t"><b>${esc(e.titulo)}</b><small>${esc(e.op ? (almNombreOp(e.op) || e.alms.map(a => a.clase).join(' · ')) : e.alms[0].clase + ' · ' + e.alms[0].cod)}</small></span>${e.rep.length ? `<i class="alm-rep" title="${e.rep.length} ${e.rep.length === 1 ? 'artículo' : 'artículos'} por debajo del mínimo: reponer">${e.rep.length}</i>` : ''}<em>${q.length ? e.hits + '<small>/' + e.n + '</small>' : e.n}</em></button>`).join('')).join('')
+    : `<div class="alm-nada">${tq && !Object.values(ent).some(pasaTec) ? 'Ningún técnico con «' + esc(almVer.tec) + '»' + (almVer.todos ? '' : ' en tu perfil') + '.' : q.length ? 'Nadie tiene «' + esc(almVer.q) + '»' + (almVer.todos ? '' : ' en tu perfil') + '.' : 'Sin almacenes con stock.'}</div>`;
   let der;
-  if (sel) {
-    const l = lineasDe(sel).filter(x => almCoincide(x, q)), fams = {}; l.forEach(x => { fams[x.f] = (fams[x.f] || 0) + 1; });
-    const fam = fams[almVer.fam] ? almVer.fam : '', vl = l.filter(x => !fam || x.f === fam).sort((a, b) => a.f.localeCompare(b.f) || a.d.localeCompare(b.d));
-    const varios = sel.alms.length > 1;
+  // Reponer: técnicos y almacenes (de lo que ves) con artículos por debajo del stock mínimo de ATGO
+  const conRep = Object.values(ent).filter(e => e.rep.length && pasaTec(e));
+  if (almVer.rep && !sel) {
+    const orden = conRep.sort((a, b) => ((zonasPerfil.indexOf(a.grupo) + 1 || 99) - (zonasPerfil.indexOf(b.grupo) + 1 || 99)) || (a.tipo === 'tec' ? 0 : 1) - (b.tipo === 'tec' ? 0 : 1) || b.rep.length - a.rep.length);
+    const uds = orden.reduce((t, e) => t + e.rep.reduce((x, r) => x + r.falta, 0), 0);
+    der = `<div class="alm-det-h"><div><h2 class="txt">Reponer</h2><div class="alm-det-s">${orden.length} ${orden.length === 1 ? 'técnico o almacén' : 'técnicos o almacenes'} por debajo del stock mínimo de ATGO${almVer.todos ? '' : ' en tu perfil'} · faltan ${uds} uds</div></div></div>
+      ${orden.length ? orden.map(e => { const rs = e.rep.slice().sort((a, b) => b.falta - a.falta || a.d.localeCompare(b.d)); return `<div class="alm-rep-b"><button class="alm-rep-h" onclick="almVer.sel='${jsq(e.id)}';almVer.cat='reponer';renderAlmacen()"><b>${esc(e.titulo)}</b><small>${esc(e.op ? almNombreOp(e.op) : e.alms[0].clase)} · ${esc(e.grupo)}</small><span>${rs.length} ${rs.length === 1 ? 'artículo' : 'artículos'} ›</span></button>
+        ${rs.slice(0, 5).map(r => `<div class="alm-rep-l"><span>${esc(r.d)} <span class="mono">${esc(r.c)}</span></span><span class="${r.n ? '' : 'cero'}">${r.n}/${r.min}</span><b>+${r.falta}</b></div>`).join('')}${rs.length > 5 ? `<div class="alm-rep-l mas">y ${rs.length - 5} más</div>` : ''}</div>`; }).join('') : '<div class="alm-nada">Nadie está por debajo del mínimo.</div>'}`;
+  } else if (sel) {
+    const l = lineasDe(sel).filter(x => almCoincide(x, q)), cats = {}; l.forEach(x => { cats[x.g] = (cats[x.g] || 0) + 1; });
+    const enRep = almVer.cat === 'reponer' && sel.rep.length > 0;
+    const cat = enRep ? 'reponer' : cats[almVer.cat] ? almVer.cat : '', vl = enRep ? sel.rep.slice() : l.filter(x => !cat || x.g === cat);
+    // Orden por columna (clic en la cabecera; otro clic invierte). Por defecto, por categoría y artículo
+    const ord = almVer.orden, dir = almVer.asc ? 1 : -1, cl = x => ALM.alms[x.a].clase;
+    const cmp = { cat: (a, b) => ALM_CATS.findIndex(c => c[0] === a.g) - ALM_CATS.findIndex(c => c[0] === b.g) || a.d.localeCompare(b.d), d: (a, b) => a.d.localeCompare(b.d), c: (a, b) => a.c.localeCompare(b.c, 'es', { numeric: true }), a: (a, b) => cl(a).localeCompare(cl(b)) || a.d.localeCompare(b.d), n: (a, b) => a.n - b.n || a.d.localeCompare(b.d), f: (a, b) => a.falta - b.falta || a.d.localeCompare(b.d), m: (a, b) => a.min - b.min || a.d.localeCompare(b.d) }[ord] || ((a, b) => a.d.localeCompare(b.d));
+    vl.sort((a, b) => dir * cmp(a, b));
+    const th = (k, t, c) => `<th class="${c || ''}${ord === k ? ' on' : ''}"><button onclick="almOrden('${k}')" title="Ordenar por ${t.toLowerCase()}">${t}${ord === k ? (almVer.asc ? ' ▲' : ' ▼') : ''}</button></th>`;
+    const filaRep = x => `<tr onclick="almVer.q='${jsq(x.c)}';almVer.sel='';almVer.cat='';renderAlmacen()" title="Ver quién lo tiene para reponerlo">
+        <td>${esc(x.d)}</td><td class="mono">${esc(x.c)}</td><td>${esc(cl(x))}</td><td class="num${x.n ? '' : ' cero'}"><b>${x.n}</b></td><td class="num">${x.min}${x.max > x.min ? `<small>máx. ${x.max}</small>` : ''}</td><td class="num falta"><b>+${x.falta}</b></td></tr>`;
+    const fila = x => `<tr onclick="almVer.q='${jsq(x.c)}';almVer.sel='';renderAlmacen()" title="Ver quién más tiene este artículo">
+        <td>${esc(x.d)}${x.s ? ' <i class="alm-serie" title="Con número de serie">S/N</i>' : ''}</td><td class="mono">${esc(x.c)}</td><td>${esc(cl(x))}</td><td class="num"><b>${x.n}</b>${x.r !== x.n ? `<small title="Disponible">${x.r} disp.</small>` : ''}</td></tr>`;
+    let cuerpo;
+    if (enRep) { if (ord === 'cat') vl.sort((a, b) => b.falta - a.falta || a.d.localeCompare(b.d)); cuerpo = vl.map(filaRep).join(''); }
+    else if (ord === 'cat' && !cat) { let g = ''; cuerpo = vl.map(x => { const h = x.g !== g ? `<tr class="alm-cat-f"><td colspan="4">${esc(ALM_CAT_LAB[x.g])}<small>${cats[x.g]}</small></td></tr>` : ''; g = x.g; return h + fila(x); }).join(''); }
+    else cuerpo = vl.map(fila).join('');
     der = `<div class="alm-det-h"><div><h2>${esc(sel.titulo)}${sel.op ? ` <small>${esc(almNombreOp(sel.op))}</small>` : ''}</h2>
         <div class="alm-det-s">${esc(sel.grupo)} · ${sel.alms.map(a => `<span title="${esc(a.des)}">${esc(a.clase)} <span class="mono">${esc(a.cod)}</span></span>`).join(' · ')}</div></div>
         <div class="alm-det-n"><b>${l.length}</b><small>artículo${l.length === 1 ? '' : 's'}${q.length ? ' con «' + esc(almVer.q) + '»' : ''}</small></div></div>
-      <div class="alm-fams"><button class="chip sm${fam ? '' : ' active'}" onclick="almVer.fam='';renderAlmacen()">Todo · ${l.length}</button>${Object.keys(ALM_FAM_LAB).filter(f => fams[f]).map(f => `<button class="chip sm${fam === f ? ' active' : ''}" onclick="almVer.fam='${f}';renderAlmacen()">${esc(ALM_FAM_LAB[f])} · ${fams[f]}</button>`).join('')}</div>
-      ${vl.length ? `<table class="alm-tabla"><thead><tr><th>Artículo</th><th>Código</th>${varios ? '<th>Almacén</th>' : ''}<th class="num">Uds</th></tr></thead><tbody>${vl.map(x => `<tr onclick="almVer.q='${jsq(x.c)}';almVer.sel='';renderAlmacen()" title="Ver quién más tiene este artículo">
-        <td>${esc(x.d)}${x.s ? ' <i class="alm-serie" title="Con número de serie">S/N</i>' : ''}</td><td class="mono">${esc(x.c)}</td>${varios ? `<td>${esc(ALM.alms[x.a].clase)}</td>` : ''}<td class="num"><b>${x.n}</b>${x.r !== x.n ? `<small title="Disponible">${x.r} disp.</small>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="alm-nada">Nada con este filtro.</div>'}`;
+      <div class="alm-fams"><button class="chip sm${cat ? '' : ' active'}" onclick="almVer.cat='';renderAlmacen()">Todo · ${l.length}</button>${ALM_CATS.filter(([k]) => cats[k]).map(([k, t]) => `<button class="chip sm${cat === k ? ' active' : ''}" title="${esc(ALM_CAT_TIT[k])}" onclick="almVer.cat='${k}';renderAlmacen()">${esc(t)} · ${cats[k]}</button>`).join('')}${sel.rep.length ? `<button class="chip sm alm-chip-rep${enRep ? ' active' : ''}" title="${esc(ALM_REP_TIT)}" onclick="almVer.cat='reponer';renderAlmacen()">Reponer · ${sel.rep.length}</button>` : ''}</div>
+      ${vl.length ? `<table class="alm-tabla"><thead><tr>${th('d', 'Artículo')}${th('c', 'Código')}${th('a', 'Almacén')}${th('n', 'Uds', 'num')}${enRep ? th('m', 'Mín', 'num') + th('f', 'Falta', 'num') : ''}</tr></thead><tbody>${cuerpo}</tbody></table>` : '<div class="alm-nada">Nada con este filtro.</div>'}`;
   } else if (q.length) {
     // Quién tiene lo buscado: por artículo, los almacenes (visibles) que lo tienen
-    const arts = {}; ALM.lineas.forEach(l => { if (visSet.has(l.a) && almCoincide(l, q)) (arts[l.c] = arts[l.c] || { c: l.c, d: l.d, f: l.f, l: [] }).l.push(l); });
+    const tecOk = l => { if (!tq) return true; const a = ALM.alms[l.a]; return a.tipo === 'tec' ? a.ops.some(op => op.startsWith(tq)) || a.ops.some(op => almNorm(almNombreOp(op)).includes(tq)) : almNorm(almTitulo(a)).includes(tq); };
+    const arts = {}; ALM.lineas.forEach(l => { if (visSet.has(l.a) && tecOk(l) && almCoincide(l, q)) (arts[l.c] = arts[l.c] || { c: l.c, d: l.d, f: l.f, l: [] }).l.push(l); });
     const al = Object.values(arts).sort((a, b) => b.l.length - a.l.length || a.d.localeCompare(b.d));
     // Lo que existe en el catálogo de ATGO pero no tiene stock (aquí o en ningún sitio): también se enseña, en rojo
     const sinSt = Object.values(ALM.cat || {}).filter(a => !arts[a.c] && almCoincide(a, q)).sort((a, b) => a.d.localeCompare(b.d));
     der = `<div class="alm-det-h"><div><h2 class="txt">«${esc(almVer.q)}»</h2><div class="alm-det-s">${plural(al.length, 'artículo')} · ${lista.length} ${lista.length === 1 ? 'técnico o almacén lo tiene' : 'técnicos o almacenes lo tienen'}${almVer.todos ? '' : ' en tu perfil'}</div></div></div>
-      ${al.slice(0, 60).map(a => `<div class="alm-res"><div class="alm-res-a"><b>${esc(a.d)}</b><span class="mono">${esc(a.c)}</span><small>${esc(ALM_FAM_LAB[a.f])}</small></div>
+      ${al.slice(0, 60).map(a => `<div class="alm-res"><div class="alm-res-a"><b>${esc(a.d)}</b><span class="mono">${esc(a.c)}</span><small title="${esc(ALM_CAT_TIT[almCat(a.c)])}">${esc(ALM_CAT_LAB[almCat(a.c)])}</small></div>
         <div class="alm-fi-q">${a.l.map(l => ({ l, a: ALM.alms[l.a] })).sort((x, y) => ((zonasPerfil.indexOf(x.a.grupo) + 1 || 99) - (zonasPerfil.indexOf(y.a.grupo) + 1 || 99)) || (x.a.tipo === 'tec' ? -1 : 1)).map(({ l, a: x }) => `<button class="alm-q ${x.tipo}${x.ops.some(op => TECNICOS.includes(op)) ? ' mio' : ''}" onclick="almVer.sel='${jsq(x.tipo === 'tec' ? 'op:' + x.ops[0] : 'al:' + x.cod)}';renderAlmacen()" title="${esc(x.des)}">${esc(x.tipo === 'tec' ? x.ops.join('/') : almTitulo(x))}<small>${esc(x.grupo)}${l.n > 1 ? ' · ' + l.n + ' uds' : ''}</small></button>`).join('')}</div></div>`).join('')}
       ${al.length > 60 ? `<div class="alm-nada">Y ${al.length - 60} artículos más: afina la búsqueda.</div>` : ''}
       ${sinSt.length ? `<div class="alm-rol">Dados de alta en ATGO sin stock${almVer.todos ? '' : ' en tu perfil'} · ${sinSt.length}</div>${sinSt.slice(0, 30).map(a => `<div class="alm-fi cero"><div class="alm-fi-a"><b>${esc(a.d)}</b><span class="mono">${esc(a.c)}</span><span class="alm-fi-n">Sin stock</span></div></div>`).join('')}` : ''}`;
@@ -411,10 +457,11 @@ function renderAlmacen() {
   root.innerHTML = `<div class="dia-top"><h1>Almacén</h1>
       <div class="acts"><span class="seg mini">${[[false, 'Mi perfil'], [true, 'Todos']].map(([v, l]) => `<button class="segb${almVer.todos === v ? ' on' : ''}" onclick="almVer.todos=${v};renderAlmacen()">${l}</button>`).join('')}</span>
         <span class="seg mini">${[['todo', 'Todo'], ['tec', 'Técnicos'], ['ope', 'Operaciones']].map(([v, l]) => `<button class="segb${almVer.tipo === v ? ' on' : ''}" onclick="almVer.tipo='${v}';renderAlmacen()">${l}</button>`).join('')}</span>
+        ${ALM.conMinimos ? `<button class="btn sm ${almVer.rep && !sel ? 'pri' : 'ghost'}" onclick="almVer.rep=!(almVer.rep&&!almVer.sel);almVer.sel='';almVer.q='';renderAlmacen()" title="${esc(ALM_REP_TIT)}">${ico('alerta')} Reponer${conRep.length ? ' · ' + conRep.length : ''}</button>` : ''}
         <button class="btn sm ghost" onclick="almPedir(true)"${almProg ? ' disabled' : ''} title="Volver a leer el stock de ATGO (tarda alrededor de un minuto)">${ico('repetir')} Actualizar</button></div></div>
-    <div class="alm-barra"><label class="alm-busca">${ico('buscar')}<input id="almQ" type="search" placeholder="Buscar artículo, código o modelo…" value="${esc(almVer.q)}" oninput="almVer.q=this.value;almVer.sel='';clearTimeout(window.__almT);window.__almT=setTimeout(renderAlmacen,180)" autocomplete="off"></label>
+    <div class="alm-barra"><label class="alm-busca">${ico('buscar')}<input id="almQ" type="search" placeholder="Buscar artículo, código o modelo…" value="${esc(almVer.q)}" oninput="almVer.q=this.value;almVer.sel='';almVer.rep=false;clearTimeout(window.__almT);window.__almT=setTimeout(renderAlmacen,180)" autocomplete="off"></label>
       <span id="almEstado" class="alm-est">${almEstadoHtml()}</span>${almError ? `<span class="alm-err">${esc(almError)}</span>` : ''}</div>
-    <div class="alm-cols"><nav class="alm-lista" aria-label="Técnicos y almacenes">${izq}</nav><section class="alm-det">${der}</section></div>
+    <div class="alm-cols"><nav class="alm-lista" aria-label="Técnicos y almacenes"><label class="alm-tec">${ico('buscar')}<input id="almTec" type="search" placeholder="Siglas del técnico" value="${esc(almVer.tec)}" maxlength="20" oninput="almVer.tec=this.value;clearTimeout(window.__almT);window.__almT=setTimeout(renderAlmacen,150)" autocomplete="off" spellcheck="false"></label>${izq}</nav><section class="alm-det">${der}</section></div>
     <div class="dnote">Solo lo que tiene stock en positivo. Consulta: Despacho no cambia nada en el almacén de ATGO.</div>`;
-  if (foco != null) { const i = document.getElementById('almQ'); if (i) { i.focus(); try { i.setSelectionRange(foco, foco); } catch (e) {} } }
+  if (foco != null) { const i = document.getElementById(focoId); if (i) { i.focus(); try { i.setSelectionRange(foco, foco); } catch (e) {} } }
 }

@@ -98,8 +98,15 @@ Un bloque por técnico, agrupados por zona:
 
 ### Almacén
 El stock **en positivo** de los almacenes de ATGO, como un pequeño ERP de consulta (no cambia nada en ATGO).
-- **A la izquierda**, por zona: cada técnico con todos sus almacenes juntos (vankit, genérico o ASSDA) y los almacenes de operaciones. **Mi perfil** muestra tus zonas; **Todos**, el resto de España. Los almacenes de consumido, destruido o averías no salen.
-- **A la derecha**, lo que tiene el elegido, por tipo (impresión, lectores, balanzas, cajones, equipos, red, cables y alimentación, pago). Pulsa un artículo para ver quién más lo tiene.
+- **A la izquierda**, por zona: cada técnico con todos sus almacenes juntos (vankit, genérico o ASSDA) y los almacenes de operaciones. **Mi perfil** muestra tus zonas; **Todos**, el resto de España. Los almacenes de consumido, destruido o averías no salen. Arriba, **Siglas del técnico** filtra la lista (y la búsqueda).
+- **A la derecha**, lo que tiene el elegido, por categoría según el código del artículo:
+  - **Herramientas y vestuario:** HERRA… (van kit básico), pesas PSA… y ropa de trabajo RL-….
+  - **Onsite Carrefour:** CRF….
+  - **Balanzas:** Bizerba (B + cifras), Epelsa (E + cifras) y Dibal (D…).
+  - **Vuela · Guadalinfo:** VUELA… · **VEIASA · ITV:** VEI…: artículos de los clientes Puntos Vuela y VEIASA, solo de Andalucía. Estas dos categorías solo salen en **DSP1**; en los demás perfiles van a Otros.
+  - **Otros:** el resto.
+- **Reponer:** con el **stock mínimo** que tiene cada artículo en ATGO, Despacho ve lo que está por debajo (también lo que está a 0). El botón **Reponer** de arriba lista los técnicos y almacenes de tu perfil con lo que les falta; en la lista, un número en ámbar; en cada técnico, el filtro **Reponer** con Uds, Mín y Falta (hasta el máximo, si lo tiene). Pulsa un artículo para ver quién lo tiene.
+- La tabla se ordena pulsando **Artículo**, **Código**, **Almacén** o **Uds** (otro clic invierte el orden). Pulsa un artículo para ver quién más lo tiene.
 - **Buscar** un artículo, un código o un modelo (con o sin guiones: «4610-1NR» o «46101nr»): ves cada artículo y qué técnicos y almacenes lo tienen.
 - **Cruce con las incidencias:** Despacho lee del motivo de apertura la marca y el modelo (p. ej. «Pistola Datalogic GD4430») y lo busca en el **catálogo de ATGO** (todos los artículos dados de alta, tengan stock o no). En la **ficha › Resumen › Material**, por cada modelo:
   - **Equipo completo**, **Recambios** (cabezal, cristal, carcasa…) y **Cables y alimentación** (también los que citan el código del equipo, como «CABLE USB PARA CRF00054»), cada uno con sus unidades y quién lo tiene, del más cercano al más lejano. «Por la avería» marca el recambio que encaja con lo que describe el ticket.

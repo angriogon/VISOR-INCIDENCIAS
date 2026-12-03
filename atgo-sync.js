@@ -23,7 +23,7 @@
   const TIMEOUT_MS = 120000;
   // Versión de este script: Despacho la compara con la suya (SYNC_VERSION en app.js) y avisa si esta pestaña
   // sigue con una versión antigua (hay que recargarla). Súbela cuando cambie este archivo.
-  const SYNC_VERSION = '1.43.0';
+  const SYNC_VERSION = '1.44.0';
 
   if (location.hostname !== 'atgo.tier1.es') { alert('Abre primero https://atgo.tier1.es e inicia sesión.'); return; }
 
@@ -161,7 +161,13 @@
           try {
             for (let p = 0; p < 20; p++) {
               const d = await leerAtgo('/articulos-almacen?page=' + p + '&size=200&codAlm=' + encodeURIComponent(c) + '&q=' + encodeURIComponent('stock.greaterThan=0')), l = (d && Array.isArray(d.content)) ? d.content : [];
-              l.forEach(a => { if (!cat[c] && a.desAlm) cat[c] = a.desAlm; if (Number(a.stock) > 0) filas.push([c, String(a.codArt || '').trim(), String(a.desArt || '').trim(), Number(a.stock) || 0, Number(a.stockReal) || 0, a.tieneNumSerie ? 1 : 0]); });
+              l.forEach(a => { if (!cat[c] && a.desAlm) cat[c] = a.desAlm; if (Number(a.stock) > 0) filas.push([c, String(a.codArt || '').trim(), String(a.desArt || '').trim(), Number(a.stock) || 0, Number(a.stockReal) || 0, a.tieneNumSerie ? 1 : 0, Number(a.stockMinimo) || 0, Number(a.stockMaximo) || 0]); });
+              if (d.last !== false || !l.length) break;
+            }
+            // Lo que está a 0 pero tiene stock mínimo (para reponer el vankit): «,» es Y en el filtro de ATGO
+            for (let p = 0; p < 10; p++) {
+              const d = await leerAtgo('/articulos-almacen?page=' + p + '&size=200&codAlm=' + encodeURIComponent(c) + '&q=' + encodeURIComponent('stockMinimo.greaterThan=0,stock.lessThan=1')), l = (d && Array.isArray(d.content)) ? d.content : [];
+              l.forEach(a => { if (!cat[c] && a.desAlm) cat[c] = a.desAlm; if (!(Number(a.stock) > 0) && Number(a.stockMinimo) > 0) filas.push([c, String(a.codArt || '').trim(), String(a.desArt || '').trim(), 0, 0, a.tieneNumSerie ? 1 : 0, Number(a.stockMinimo) || 0, Number(a.stockMaximo) || 0]); });
               if (d.last !== false || !l.length) break;
             }
           } catch (e) { fallos.push(c); }
@@ -169,7 +175,7 @@
         }
       }));
       const almacenes = {}; Object.entries(cat).forEach(([c, d]) => { almacenes[c] = String(d || '').trim(); });
-      dest.postMessage({ type: 'atgo-almacen', at: Date.now(), segundos: Math.round((Date.now() - t0) / 1000), almacenes, filas, articulos, fallos }, PWA_ORIGIN);
+      dest.postMessage({ type: 'atgo-almacen', at: Date.now(), segundos: Math.round((Date.now() - t0) / 1000), almacenes, filas, articulos, minimos: true, fallos }, PWA_ORIGIN);
     } catch (e) {
       try { dest.postMessage({ type: 'atgo-almacen', error: /401|403/.test(e.message) ? 'La sesión de ATGO ha caducado' : 'No se pudo leer el almacén: ' + e.message }, PWA_ORIGIN); } catch (e2) {}
     } finally { almacenEnCurso = false; }
