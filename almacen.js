@@ -50,7 +50,8 @@ const ALM_MARCAS = ['DATALOGIC', 'MAGELLAN', 'GRYPHON', 'SYMBOL', 'ZEBRA', 'HONE
 const ALM_PIEZAS = [[/NO IMPRIME|IMPRIME MAL|CABEZAL|LATERAL|BORROS|DESVA/, /CABEZAL/], [/RODILLO|ATASC|NO SACA|NO AVANZA|PAPEL/, /RODILLO|MUELLE ARRASTRE|RECOGEDOR/],
   [/CABLE|HOLGURA|SE SALE|PELADO/, /CABLE/], [/NO ENCIENDE|NO CARGA|ALIMENTA|FUENTE/, /FUENTE|F\.?\s?A\.|ALIMENT|CARGADOR|BATER/], [/CUNA|BASE/, /CUNA|BASE/],
   [/CERRADURA|LLAVE|NO ABRE|CERRADO/, /BOMB[IÍ]N|LLAVE|MUELLE/], [/PESA|C[EÉ]LULA/, /C[EÉ]LULA/]];
-const ALM_MAGELLAN = /\bM[AE]G[UA]?[AE]LL?AN\b/g;   // también como se escribe a veces: Megallan, Maguellan…
+// Magellan también como se escribe a veces: Megallan, Maguellan…
+const ALM_MAGELLAN = /\bM[AE]G[UA]?[AE]LL?AN\b/g;
 const almPl = n => n + (n === 1 ? ' almacén' : ' almacenes');
 const almNorm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const almAlnum = s => almNorm(s).replace(/[^A-Z0-9]/g, '');
@@ -259,8 +260,12 @@ function almKit(m, verM, marcasTicket, piezas, famTicket) {
 function almMaterial(r) {
   if (!ALM || !r) return null;
   const k = tkey(r), h = hilos[k], memoK = k + '|' + ALM.at + '|' + (h ? h.at : 0);
-  if (almMemo[memoK] !== undefined) return almMemo[memoK];
-  const txt = almTextoTicket(r), T = almNorm(txt).replace(ALM_MAGELLAN, 'MAGELLAN');
+  if (almMemo[memoK] === undefined) almMemo[memoK] = almCruce(almTextoTicket(r));
+  return almMemo[memoK];
+}
+// El cruce en sí, solo con el texto del ticket y el ALM cargado (Despacho móvil usa esta misma función, copiada tal cual)
+function almCruce(txt) {
+  const T = almNorm(txt).replace(ALM_MAGELLAN, 'MAGELLAN');
   const mods = almModelos(txt), marcas = ALM_MARCAS.filter(m => new RegExp('\\b' + m + '\\b').test(T));
   const fam = (TICKET_FAMILIAS.find(([, re]) => re.test(T)) || [])[0] || '';
   const piezas = ALM_PIEZAS.filter(([p]) => p.test(T)).map(([, a]) => a);
@@ -278,7 +283,7 @@ function almMaterial(r) {
   }
   // Para avisar: hay modelo y nada en stock (no impide atender: se va a diagnosticar o a reparar sin cambiar el equipo)
   res.sinMaterial = res.kits.length > 0 && !res.kits.some(x => x.conStock);
-  return (almMemo[memoK] = res);
+  return res;
 }
 // Quién tiene un artículo: almacenes con stock, del más cercano al ticket al más lejano (o por zona si no hay coordenadas)
 const almCoords = a => { const c = a.ciudad && geoCache[norm(a.ciudad + ', España')]; return c || null; };

@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.8.0';
+const MOVIL_VERSION = '1.9.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -190,6 +190,176 @@ function compararFichas(a, b) {
     });
     return out;
   }
+// Almacén: el cruce del material con las incidencias es el de la PWA (almacen.js), copiado tal cual
+const ALM_FAMILIAS = [
+  ['cables', 'Cables y alimentación', /\bCABLE|\bFUENTE|\bF\.?\s?A\.|ALIMENT|CARGADOR|TRANSFORMADOR|BATER|ADAPTADOR DE CORRIENTE/],
+  ['impresion', 'Impresión', /IMPRESOR|CABEZAL|RODILLO|\bTM-?T?\d|\bZD\d|PAPEL|ETIQUET|TICKET|PLATEN/],
+  ['lectura', 'Lectores y escáneres', /LECTOR|ESC[AÁ]NER|SCANNER|PISTOLA|MAGELLAN|GRYPHON|DATALOGIC|SYMBOL|\bDS\d|HONEYWELL|QUICKSCAN|\bCUNA/],
+  ['pesaje', 'Balanzas', /BALANZA|B[AÁ]SCULA|C[EÉ]LULA|PESAD|\bPLATO/],
+  ['cajon', 'Cajones', /CAJ[OÓ]N|BOMB[IÍ]N|LLAVE|MUELLE APERTURA|PORTAMONEDAS/],
+  ['equipos', 'Equipos y pantallas', /\bPC\b|\bMINI\b|INTEL|\bI[3579]-|ORDENADOR|LAPTOP|PORT[AÁ]TIL|MONITOR|PANTALLA|\bTPV|TERMINAL|TABLET|\bPDA|CAPTURADOR|\bTC\d|\bMC\d|TECLADO|RAT[OÓ]N|PRODESK|ELITEDESK/],
+  ['red', 'Red y comunicaciones', /SWITCH|ROUTER|\bAP-?\d|PUNTO DE ACCESO|WIFI|WI-FI|LATIGUILLO|RJ-?45|TEL[EÉ]FONO|YEALINK/],
+  ['pago', 'Pago', /PIN ?PAD|DAT[AÁ]FONO|\bLANE|INGENICO|VERIFONE/],
+];
+function almFamilia(txt) { const t = String(txt || '').toUpperCase(); const f = ALM_FAMILIAS.find(([, , re]) => re.test(t)); return f ? f[0] : 'otros'; }
+const TICKET_FAMILIAS = [
+  ['pesaje', /BALANZA|B[AÁ]SCULA|NO PESA/], ['lectura', /PISTOLA|ESC[AÁ]NER|SCANNER|LECTOR|MAGELLAN|GRYPHON/], ['cajon', /CAJ[OÓ]N|PORTAMONEDAS/],
+  ['pago', /PIN ?PAD|DAT[AÁ]FONO/], ['impresion', /IMPRESOR|NO IMPRIME|CABEZAL|RODILLO/],
+  ['equipos', /\bPC\b|ORDENADOR|MONITOR|PANTALLA|\bTPV|CAPTURADOR|\bPDA|TERMINAL|TABLET|TECLADO/], ['red', /SWITCH|ROUTER|\bAP\b|PUNTO DE ACCESO|WIFI|SIN RED|TEL[EÉ]FONO/],
+];
+const ALM_MARCAS = ['DATALOGIC', 'MAGELLAN', 'GRYPHON', 'SYMBOL', 'ZEBRA', 'HONEYWELL', 'TOSHIBA', 'IBM', 'EPSON', 'BIZERBA', 'DIBAL', 'HP', 'LENOVO', 'DELL', 'WINCOR', 'NIXDORF', 'DIEBOLD', 'APG', 'STAR', 'METAPACE', 'NEWLAND', 'YEALINK', 'ARUBA', 'CISCO', 'TP-LINK', 'POSIFLEX', 'ELO', 'METTLER', 'EPELSA', 'SUNMI', 'INGENICO', 'VERIFONE', 'CITIZEN', 'BIXOLON', 'SAMSUNG', 'ZKTECO'];
+const ALM_PIEZAS = [[/NO IMPRIME|IMPRIME MAL|CABEZAL|LATERAL|BORROS|DESVA/, /CABEZAL/], [/RODILLO|ATASC|NO SACA|NO AVANZA|PAPEL/, /RODILLO|MUELLE ARRASTRE|RECOGEDOR/],
+  [/CABLE|HOLGURA|SE SALE|PELADO/, /CABLE/], [/NO ENCIENDE|NO CARGA|ALIMENTA|FUENTE/, /FUENTE|F\.?\s?A\.|ALIMENT|CARGADOR|BATER/], [/CUNA|BASE/, /CUNA|BASE/],
+  [/CERRADURA|LLAVE|NO ABRE|CERRADO/, /BOMB[IÍ]N|LLAVE|MUELLE/], [/PESA|C[EÉ]LULA/, /C[EÉ]LULA/]];
+const ALM_MAGELLAN = /\bM[AE]G[UA]?[AE]LL?AN\b/g;
+const almNorm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const almAlnum = s => almNorm(s).replace(/[^A-Z0-9]/g, '');
+function almInfo(cod, des) {
+  const d = String(des || '').replace(/\s+/g, ' ').trim(), D = almNorm(d);
+  const ciudadDe = () => { const m = D.match(/(?:OPERACIONES|GENERICO(?:\s+\d+)?)\s+([A-Z ]+?)(?:\s*\(.*)?$/); return m ? m[1].trim() : ''; };
+  const ciudad = ciudadDe();
+  const grupoDe = (op) => { const z = op && (ZONAS_BASE.find(x => x.ops.includes(op)) || {}).nombre; return z && z !== 'DISPATCHER' ? z : (ciudad && zonaDeTexto(ciudad)) || (ciudad ? ciudad : 'OTROS'); };
+  if (!d || /NULO|DESTRUID|CONSUMID|AVERIA|LLEGADAS/.test(D)) return { cod, des: d || cod, tipo: 'otro', ops: [], clase: 'Otros', ciudad, grupo: ciudad ? (zonaDeTexto(ciudad) || ciudad) : 'OTROS' };
+  const m = d.match(/^([A-ZÑ]{2,6}(?:\s*\/\s*[A-ZÑ]{2,6})*)\s*,\s*(.+)$/);
+  if (m) {
+    const ops = m[1].split('/').map(s => cleanInitials(s)).filter(Boolean), r = almNorm(m[2]);
+    const clase = /VANKIT\s*(\d+)?/.test(r) ? 'Vankit' + (r.match(/VANKIT\s*(\d+)/) ? ' ' + r.match(/VANKIT\s*(\d+)/)[1] : '') : /GENERICO/.test(r) ? 'Genérico' + (r.match(/GENERICO\s*(\d+)/) ? ' ' + r.match(/GENERICO\s*(\d+)/)[1] : '') : /ASSDA/.test(r) ? 'ASSDA' : 'Almacén';
+    return { cod, des: d, tipo: 'tec', ops, clase, ciudad, grupo: grupoDe(ops[0]) };
+  }
+  const clase = /CENTRAL/.test(D) ? 'Central' : /LOCAL/.test(D) ? 'Local' : /PRINCIPAL/.test(D) ? 'Principal' : /GENERICO/.test(D) ? 'Genérico' : /OPERACIONES/.test(D) ? 'Operaciones' : 'Almacén';
+  return { cod, des: d, tipo: 'ope', ops: [], clase, ciudad, grupo: grupoDe('') };
+}
+const almTitulo = a => a.tipo === 'tec' ? a.ops.join(' / ') : a.des.replace(/^ALMAC[EÉ]N\s+/i, '').replace(/^OPERACIONES\s+/i, 'Operaciones ').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+function almModelos(txt) {
+  let t = ' ' + almNorm(txt).replace(ALM_MAGELLAN, 'MAGELLAN') + ' ';
+  t = t.replace(/\S+@\S+/g, ' ').replace(/HTTPS?:\S+/g, ' ')
+    .replace(/(N[UÚ]MERO DE SERIE|N[º°.]?\s*DE\s*SERIE|N\.?\s?SERIE|S\/N|SERIAL|\bSN|\bIT|\bIP|\bMAC)\s*[:.]?\s*[A-Z0-9.:/-]+/g, ' ')
+    .replace(/\b(IM|TKT|INC|REQ|RITM)\s?\d+/g, ' ').replace(/\bCAJAS?\s*(N-)?\d+/g, ' ').replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, ' ').replace(/\b\d{7,}\b/g, ' ');
+  const out = new Map();   // normalizado → como se escribió
+  out.explicitos = new Set();   // los que el ticket presenta como modelo («modelo: X», «Datalogic X»)
+  const marcaCerca = i => /(MOD(ELO)?\.?|MODEL|MARCA|DATALOGIC|MAGELLAN|MAGUELLAN|GRYPHON|SYMBOL|ZEBRA|HONEYWELL|TOSHIBA|IBM|EPSON|BIZERBA|DIBAL|HP|LENOVO|DELL|WINCOR|APG|YEALINK|ARUBA)\W{0,4}$/.test(t.slice(Math.max(0, i - 16), i));
+  for (const m of t.matchAll(/[A-Z0-9][A-Z0-9-]{1,15}/g)) {
+    const raw = m[0].replace(/-+$/, ''), a = raw.replace(/-/g, '');
+    if (a.length < 3 || !/\d/.test(a) || /^20\d\d$/.test(a)) continue;
+    if (/^\d+$/.test(a) && !(a.length <= 6 && marcaCerca(m.index))) continue;
+    if (/^\d+(V|W|MB|GB|TB|MM|CM|KG|H)$/.test(a)) continue;
+    // No son modelos: horas de ATGO (2026-12-03T18), usuarios de red (P1687632), códigos de tienda (005P, SU9332) y números largos
+    if (/\d{7,}|^\d{8}T\d+$|^[A-Z]\d{6,}$|^0\d|^SU\d{4}$/.test(a)) continue;
+    if (!out.has(a)) out.set(a, raw);
+    if (marcaCerca(m.index)) out.explicitos.add(a);
+  }
+  return out;
+}
+const ALM_ROL_CABLE = /^(CABLE|CAB\b|LATIGUILLO|F\.?\s?A\.|FUENTE|ALIMENTADOR|CARGADOR|TRANSFORMADOR|ADAPTADOR|CONVERSOR|ALARGADOR)/;
+const ALM_ROL_PIEZA = /^(CABEZAL|CRISTAL|CARCASA|TAPA|RODILLO|PLACA|INTERFA|BATER|CUNA|BASE|MUELLE|BOMB[IÍ]N|LLAVE|DISPLAY|SOPORTE|MOTOR|SENSOR|CUCHILLA|CORTADOR|CUTTER|FLEX|BISAGRA|PLATO|C[EÉ]LULA|VENTANA|TECLADO|PLANTILLA|CONTROLADORA|PANTALLA|TARJETA|MEMORIA|DISCO|KIT|JUEGO|REPUESTO|RECAMBIO|PALANCA|ENGRANAJE|PUERTA|BANDEJA|CORREA|EJE|M[OÓ]DULO|VENTILADOR|BOT[OÓ]N|PULSADOR|CONECTOR|LENTE|ESPEJO|CABLEADO|GUIA|GUÍA|MARCO|PIE|PEANA|BRAZO|CAJ[OÓ]N INTERIOR|BANDEJA)/;
+const ALM_PIEZA_EN = /\b(CABEZ|CABEZAL|CBZL|INYECTOR|CRISTAL|CARCASA|TAPA|RODILLO|PLACA|TONER|T[OÓ]NER|CARTUCHO|TAMBOR|BATER[IÍ]A|RECAMBIO|REPUESTO|CUCHILLA|CORTADOR|FLEX)\b/;
+const ALM_ES_EQUIPO = /IMPRESORA|ESC[AÁ]NER|SCANNER|LECTOR|PISTOLA|BALANZA|B[AÁ]SCULA|PIN ?PAD|DAT[AÁ]FONO|MONITOR|\bTPV\b|ORDENADOR|PORT[AÁ]TIL|SWITCH|ROUTER/;
+const ALM_NO_MODELO = /^(RJ\d+|USB\d*|DB\d+|PS2|HDMI\d*|VGA\d*|DVI\d*|\d+(V|W|M|MM|CM|MT|PIN|PINES|P|MB|GB|TB|HZ|K|A|MAH|X\d+)|OM\d|CAT\d[A-Z]?|C\d{1,2}|V\d(\.\d)?|\d{1,2}|\d{5})$/;
+function almRol(d) {
+  const t = almNorm(d).replace(/^[\s*\-=.]+/, '');
+  if (ALM_ROL_CABLE.test(t) || (/\bCABLE\b/.test(t) && !/\+\s*CABLE/.test(t) && !ALM_ES_EQUIPO.test(t))) return 'cable';
+  if (ALM_ROL_PIEZA.test(t) || (ALM_PIEZA_EN.test(t) && !ALM_ES_EQUIPO.test(t.slice(0, 12)))) return 'pieza';
+  return 'equipo';
+}
+function almTokens(d) {
+  const t = almNorm(d).replace(/\(?ARIBA\s*\d+\)?/g, ' ').replace(/P\/N\s*[\w.-]+/g, ' ');
+  const out = new Set();
+  for (const m of t.matchAll(/[A-Z0-9][A-Z0-9-]*/g)) {
+    const a = m[0].replace(/-/g, '');
+    if (a.length >= 3 && /\d/.test(a) && /[A-Z]|^\d{3,4}$|^\d{6}$/.test(a) && !ALM_NO_MODELO.test(a)) out.add(a);
+    // «DS43/DS77», «4610-1NR»: también cada trozo con número
+    m[0].split('-').forEach(p => { if (p.length >= 4 && p !== a && /\d/.test(p) && /[A-Z]/.test(p) && !ALM_NO_MODELO.test(p)) out.add(p); });
+  }
+  return [...out];
+}
+function almFamEquipo(txt) { const t = almNorm(txt), f = ALM_FAMILIAS.find(([k, , re]) => k !== 'cables' && re.test(t)); return f ? f[0] : ''; }
+function almCatalogo(d, porArt, lineas) {
+  const cat = {};
+  const pon = (c, des) => { c = String(c || '').trim(); if (!c || cat[c]) return; cat[c] = { c, d: String(des || '').trim(), rol: almRol(des), f: almFamilia(des), fe: almFamEquipo(des), toks: almTokens(des), k: almNorm(c + ' ' + des), ka: almAlnum(c + des) }; };
+  (d.articulos || []).forEach(([c, des]) => pon(c, des));
+  Object.keys(porArt).forEach(c => pon(c, lineas[porArt[c][0]].d));
+  return cat;
+}
+function almUds(c) { return (ALM.porArt[c] || []).reduce((s, i) => { const l = ALM.lineas[i]; return s + (ALM.alms[l.a].tipo !== 'otro' ? l.n : 0); }, 0); }
+function almEncaje(m, tk, num) {
+  if (tk === m) return 3;
+  // (no si corta una versión: TM-T88V no es la base de TM-T88VI)
+  if (tk.length >= 4 && m.startsWith(tk) && m.length - tk.length <= 4 && /\d/.test(tk) && !/^\d+$/.test(tk) && !(/[A-Z]$/.test(tk) && /^[A-Z]/.test(m.slice(tk.length)))) return 2;
+  if ((m.length >= 4 || /[A-Z]\d|\d[A-Z]/.test(m)) && tk.startsWith(m) && tk.length - m.length <= 3 && (!num || /[A-Z]/.test(tk))) return 1;
+  // Números de pieza del fabricante de la misma serie (939404 y 939401 son versiones del 9300i)
+  if (/^\d{6}$/.test(m) && /^\d{6}$/.test(tk) && m.slice(0, 4) === tk.slice(0, 4)) return 1;
+  return 0;
+}
+const ALM_ENCAJE = { 3: 'exacto', 2: 'base', 1: 'variante' };
+function almKit(m, verM, marcasTicket, piezas, famTicket) {
+  const C = ALM.cat, items = {}, num = /^\d+$/.test(m);
+  // Mismo tipo de equipo (lector y balanza van juntos: los escáneres de mesa pesan)
+  const famOk = f => !famTicket || !f || f === famTicket || (['lectura', 'pesaje'].includes(f) && ['lectura', 'pesaje'].includes(famTicket));
+  Object.values(C).forEach(a => {
+    let e = 0; a.toks.forEach(tk => { e = Math.max(e, almEncaje(m, tk, num)); });
+    // Un número solo («4610») puede ser cualquier cosa: sus versiones solo valen si son del tipo de equipo del ticket
+    if (e === 1 && num && !(famTicket && a.fe && famOk(a.fe))) e = 0;
+    if (e) items[a.c] = { a, e };
+  });
+  if (!Object.keys(items).length) return null;
+  // Otros nombres del mismo equipo: «ESCANER MAGELLAN 9300I (939401)» → con el 939404 del ticket también vale lo del 9300I (comprobar)
+  const alias = new Set(); Object.values(items).forEach(x => { if (x.a.rol === 'equipo') x.a.toks.forEach(tk => { if (tk !== m && tk.length >= 4 && /[A-Z]/.test(tk) && /\d/.test(tk) && !m.startsWith(tk)) alias.add(tk); }); });
+  if (alias.size) Object.values(C).forEach(a => { if (!items[a.c] && a.toks.some(tk => alias.has(tk))) items[a.c] = { a, e: 1 }; });
+  // Por papel, manda el mejor encaje: otras versiones solo se enseñan (como alternativa) si de lo exacto no hay stock
+  const mejor = {}, mejorCon = {};
+  Object.values(items).forEach(x => { const r = x.a.rol; mejor[r] = Math.max(mejor[r] || 0, x.e); if (almUds(x.a.c) > 0) mejorCon[r] = Math.max(mejorCon[r] || 0, x.e); });
+  Object.keys(items).forEach(c => { const x = items[c], r = x.a.rol; if (x.e < mejor[r] && (mejorCon[r] || 0) >= mejor[r]) delete items[c]; else if (x.e < mejor[r]) x.alt = true; });
+  const codigos = new Set(Object.keys(items));
+  // Artículos que nombran por su código a uno del kit («CABLE USB PARA CRF00054», «… =CRF00045»)
+  Object.values(C).forEach(a => {
+    if (items[a.c]) return;
+    const ref = (a.k.match(/\b[A-Z]{2,5}\d{4,}\b/g) || []).find(r => r !== a.c && codigos.has(r));
+    if (ref) items[a.c] = { a, e: items[ref].e, por: ref };
+  });
+  const lista = Object.values(items);
+  const fam = (lista.find(x => x.a.rol === 'equipo' && x.a.fe) || lista.find(x => x.a.fe) || {}).a;
+  const kfam = fam ? fam.fe : '';
+  // Marcas del propio material (si no dice ninguna, las del ticket)
+  const delKit = ALM_MARCAS.filter(mc => lista.some(x => new RegExp('\\b' + mc + '\\b').test(x.a.k)));
+  const marcas = delKit.length ? delKit : marcasTicket;
+  // Cables genéricos de la marca para ese tipo de equipo (sin modelo propio): posibles, hay que comprobarlos
+  const reFam = kfam && (ALM_FAMILIAS.find(([k]) => k === kfam) || [])[2];
+  if (reFam && marcas.length) Object.values(C).forEach(a => {
+    if (items[a.c] || a.rol !== 'cable' || a.toks.length || !marcas.some(mc => new RegExp('\\b' + mc + '\\b').test(a.k)) || !reFam.test(a.k)) return;
+    if (almUds(a.c) > 0) items[a.c] = { a, e: 0, gen: true };
+  });
+  const it = Object.values(items).map(x => ({ c: x.a.c, d: x.a.d, rol: x.gen ? 'gen' : x.a.rol, f: x.a.f, n: almUds(x.a.c), encaje: x.gen ? 'marca' : ALM_ENCAJE[x.e], posible: x.gen || x.e < 2 || !!x.alt, alt: !!x.alt, por: x.por || '', sug: x.a.rol !== 'equipo' && piezas.some(re => re.test(x.a.k)) }))
+    .sort((a, b) => a.alt - b.alt || b.sug - a.sug || (b.n > 0) - (a.n > 0) || (b.encaje === 'exacto') - (a.encaje === 'exacto') || b.n - a.n || a.d.localeCompare(b.d));
+  const de = r => it.filter(x => x.rol === r);
+  const k = { modelo: verM, norm: m, fam: kfam, marcas, equipo: de('equipo'), pieza: de('pieza'), cable: de('cable'), gen: de('gen') };
+  // Con stock: lo que de verdad es de ese modelo (no las otras versiones ni los genéricos)
+  k.conStock = it.some(x => x.n > 0 && x.rol !== 'gen' && !x.alt);
+  k.equipoSin = k.equipo.length > 0 && !k.equipo.some(x => x.n > 0 && !x.alt);
+  k.variante = it.some(x => x.encaje === 'variante' && !x.alt);
+  return k;
+}
+function almCruce(txt) {
+  const T = almNorm(txt).replace(ALM_MAGELLAN, 'MAGELLAN');
+  const mods = almModelos(txt), marcas = ALM_MARCAS.filter(m => new RegExp('\\b' + m + '\\b').test(T));
+  const fam = (TICKET_FAMILIAS.find(([, re]) => re.test(T)) || [])[0] || '';
+  const piezas = ALM_PIEZAS.filter(([p]) => p.test(T)).map(([, a]) => a);
+  const res = { modelos: [...mods.keys()], ver: [], marcas, fam, kits: [], sinCatalogo: [], arts: [], posibles: [] };
+  mods.forEach((ver, m) => { const kit = almKit(m, ver, marcas, piezas, fam); if (kit) res.kits.push(kit); else if (mods.explicitos.has(m)) res.sinCatalogo.push(ver); });
+  // Un modelo que es trozo de otro ya encontrado (GD4590 dentro de GD4590KK) no repite kit
+  res.kits = res.kits.filter(a => !res.kits.some(b => b !== a && b.norm.length > a.norm.length && b.norm.startsWith(a.norm) && b.equipo.concat(b.pieza).length));
+  res.kits.sort((a, b) => (fam && (b.fam === fam) - (a.fam === fam)) || (b.equipo.length > 0) - (a.equipo.length > 0) || b.conStock - a.conStock).splice(3);
+  res.ver = res.kits.map(x => x.modelo).concat(res.sinCatalogo);
+  res.arts = res.kits.flatMap(x => [...x.equipo, ...x.pieza, ...x.cable]);
+  // Sin modelo en el ticket: equipos de la misma marca y tipo, solo como «posible»
+  if (!res.kits.length && marcas.length && fam) {
+    res.posibles = Object.values(ALM.cat).filter(a => a.rol === 'equipo' && a.fe === fam && marcas.some(mc => new RegExp('\\b' + mc + '\\b').test(a.k)))
+      .map(a => ({ c: a.c, d: a.d, rol: 'equipo', n: almUds(a.c), encaje: 'marca', posible: true })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 4);
+  }
+  // Para avisar: hay modelo y nada en stock (no impide atender: se va a diagnosticar o a reparar sin cambiar el equipo)
+  res.sinMaterial = res.kits.length > 0 && !res.kits.some(x => x.conStock);
+  return res;
+}
+const almPrincipal = kit => kit.equipo.find(x => x.n > 0 && !x.posible) || kit.pieza.find(x => x.n > 0 && !x.posible) || kit.equipo.find(x => x.n > 0) || kit.pieza.find(x => x.n > 0) || null;
 // ---- Fin de las copias ----
 
 const iso = d => { const x = d || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -323,6 +493,100 @@ async function leerHilo(k) {
   const [p, s, c] = k.split('/');
   const d = await leer('/hilo/' + encodeURIComponent(p) + '/' + encodeURIComponent(s) + '/' + encodeURIComponent(c));
   return (Array.isArray(d) ? d : []).map(x => ({ ts: isoTs(x.hiloIncidenciaId && x.hiloIncidenciaId.fechaRegistro), u: x.usuario || '', n: x.nombre || '', t: String(x.descripcion || '').trim() }));
+}
+// ---- Almacén (solo lectura): stock en positivo de los almacenes del perfil cada 3 h y catálogo una vez al día ----
+// Si el stock tiene más de 3 h o es de otro perfil no se enseña nada (mejor nada que algo viejo) mientras se vuelve a leer
+const CLAVE_ALM = 'despachoMovilAlm_v1', ALM_FRESCO_MS = 3 * 3600000, ALM_DIA_MS = 86400000;
+let AG = { cat: null, catAt: 0, codigos: {}, codAt: 0, filas: [], perfil: '', at: 0 }, ALM = null, almLeyendo = false, almMemoM = {};
+function guardarAlm() { try { localStorage.setItem(CLAVE_ALM, JSON.stringify(AG)); } catch (e) { /* sin sitio: se usa en esta sesión */ } }
+function ponerAlm() {
+  const alms = {}, lineas = [], porArt = {};
+  Object.entries(AG.codigos).forEach(([c, d]) => { alms[c] = almInfo(c, d); });
+  AG.filas.forEach(([a, c, d, n]) => { if (!alms[a]) alms[a] = almInfo(a, ''); const i = lineas.push({ a, c, d, n, f: almFamilia(d), k: almNorm(c + ' ' + d), ka: almAlnum(c + d) }) - 1; (porArt[c] = porArt[c] || []).push(i); });
+  ALM = { at: AG.at, alms, lineas, porArt, cat: almCatalogo({ articulos: AG.cat || [] }, porArt, lineas) }; almMemoM = {};
+}
+try { const g = JSON.parse(localStorage.getItem(CLAVE_ALM)); if (g && g.at) { AG = { ...AG, ...g }; ponerAlm(); } } catch (e) { /* sin datos guardados */ }
+const almFresco = () => !!ALM && AG.perfil === E.perfil && Date.now() - AG.at < ALM_FRESCO_MS;
+// Almacenes del perfil: los de sus técnicos y los de operaciones de sus zonas
+function almsDelPerfil(p) {
+  const ops = new Set(opsDe(p)), zonas = new Set(zonasDe(p).map(z => z.nombre));
+  return Object.entries(AG.codigos).map(([c, d]) => almInfo(c, d)).filter(a => a.tipo === 'tec' ? a.ops.some(o => ops.has(o)) : a.tipo === 'ope' && zonas.has(a.grupo)).map(a => a.cod);
+}
+async function cargarAlmacen() {
+  if (almLeyendo || cargando || sesionMala || almFresco()) return;
+  const perfil = E.perfil, ahora = Date.now(), filas = [];
+  almLeyendo = true; pintarEstado();
+  try {
+    // Una vez al día: el catálogo de artículos y los códigos de almacén (de los traspasos; los que no traen nombre se miran una vez)
+    if (!AG.cat || ahora - AG.catAt > ALM_DIA_MS) {
+      const l = await leer('/articulo');
+      AG.cat = (Array.isArray(l) ? l : []).map(a => [String((a && a.codArt) || '').trim(), String((a && a.desArt) || '').trim()]).filter(([c, d]) => c && /[A-Za-zÀ-ÿ].*[A-Za-zÀ-ÿ].*[A-Za-zÀ-ÿ]/.test(d)); AG.catAt = ahora;
+    }
+    if (!AG.codAt || ahora - AG.codAt > ALM_DIA_MS) {
+      const cod = { ...AG.codigos };
+      for (let p = 0; p < 10; p++) {
+        const d = await leer('/traspaso-almacen?page=' + p + '&size=200'), l = (d && Array.isArray(d.content)) ? d.content : [];
+        l.forEach(x => { if (x.codAlm) cod[x.codAlm] = String(x.desAlm || cod[x.codAlm] || '').trim(); [x.almOrg, x.almDes].forEach(c => { if (c && !(c in cod)) cod[c] = ''; }); });
+        if (!d || d.last !== false || !l.length) break;
+      }
+      const sin = Object.keys(cod).filter(c => !cod[c] && /^[^\s"'<>&]{1,12}$/.test(c));
+      await enParalelo(sin, async c => { try { const d = await leer('/articulos-almacen?page=0&size=1&codAlm=' + encodeURIComponent(c)), a = d && Array.isArray(d.content) && d.content[0]; if (a && a.desAlm) cod[c] = String(a.desAlm).trim(); } catch (e) { if (e.sesion) throw e; } });
+      AG.codigos = cod; AG.codAt = ahora;
+    }
+    // Cada 3 h: el stock en positivo de los almacenes del perfil
+    await enParalelo(almsDelPerfil(perfil), async c => {
+      for (let p = 0; p < 20; p++) {
+        const d = await leer('/articulos-almacen?page=' + p + '&size=200&codAlm=' + encodeURIComponent(c) + '&q=' + encodeURIComponent('stock.greaterThan=0')), l = (d && Array.isArray(d.content)) ? d.content : [];
+        l.forEach(a => { if (Number(a.stock) > 0) filas.push([c, String(a.codArt || '').trim(), String(a.desArt || '').trim(), Number(a.stock) || 0]); });
+        if (!d || d.last !== false || !l.length) break;
+      }
+    });
+    if (perfil === E.perfil) { AG.filas = filas; AG.perfil = perfil; AG.at = Date.now(); guardarAlm(); ponerAlm(); }
+  } catch (e) { if (e.sesion) sesionMala = true; }
+  almLeyendo = false;
+  pintar();
+  if (perfil !== E.perfil) cargarAlmacen();   // cambió el perfil a media lectura
+}
+// Material de una incidencia: el modelo sale del motivo de apertura (lo deducido del hilo en la carga)
+function matM(r) {
+  if (!almFresco() || !r) return null;
+  const mot = (E.der[r.key] || {}).mot || '', k = r.key + '|' + AG.at + '|' + mot.length;
+  if (!(k in almMemoM)) almMemoM[k] = almCruce([r.referencia, mot, r.tipo].filter(Boolean).join(' · '));
+  return almMemoM[k];
+}
+// Quién lo tiene (del perfil): primero la zona de la incidencia, técnicos antes que operaciones y más unidades antes
+function quienM(c, r) {
+  const zona = /^XXX/i.test(r.operario || '') ? zonaPool(r) : (zonaDeTexto(r.provincia) || zonaDe(r.operario));
+  return (ALM.porArt[c] || []).map(i => ALM.lineas[i]).filter(l => ALM.alms[l.a].tipo !== 'otro').map(l => ({ a: ALM.alms[l.a], n: l.n }))
+    .sort((x, y) => (y.a.grupo === zona) - (x.a.grupo === zona) || (x.a.tipo === 'tec' ? 0 : 1) - (y.a.tipo === 'tec' ? 0 : 1) || y.n - x.n);
+}
+const quienTxt = q => (q.a.tipo === 'tec' ? q.a.ops.join('/') : almTitulo(q.a).replace(/^(Central |Local )?Operaciones /, 'Op. ')) + (q.n > 1 ? ' (' + q.n + ')' : '');
+// Técnicos con el equipo o un recambio del modelo (no cuentan los cables ni lo dudoso)
+function opsConM(r) {
+  const m = matM(r), s = new Set(); if (!m) return s;
+  m.arts.filter(x => !x.posible && x.n > 0 && x.rol !== 'cable').forEach(x => (ALM.porArt[x.c] || []).forEach(i => ALM.alms[ALM.lineas[i].a].ops.forEach(op => s.add(op))));
+  return s;
+}
+// Etiqueta de Sin asignar: modelo y quién lo tiene, o «Sin material en tu perfil»
+function etiquetaMat(r) {
+  const m = matM(r), kit = m && m.kits[0]; if (!kit) return '';
+  if (m.sinMaterial) return `<div class="mat sin">${esc(kit.modelo)} · Sin material en tu perfil</div>`;
+  const p = almPrincipal(kit), q = p ? quienM(p.c, r) : [];
+  return `<div class="mat${kit.equipoSin || (p && p.posible) ? ' pos' : ''}">${esc(kit.modelo)} · ${esc(q.slice(0, 2).map(quienTxt).join(' · ') || 'fuera de tu perfil')}${kit.equipoSin ? ' · solo recambios' : ''}</div>`;
+}
+// Bloque de la ficha: por modelo, si hay o no y quién lo tiene (en tablet, más nombres)
+function fichaMat(r) {
+  const m = matM(r);
+  if (!m) return almLeyendo && (E.der[r.key] || {}).mot ? '<h2>Material</h2><div class="vac" style="padding:10px">Leyendo el almacén…</div>' : '';
+  if (!m.kits.length) return m.sinCatalogo.length ? `<h2>Material</h2><div class="matf"><div class="m">${esc(m.sinCatalogo.join(', '))}: no aparece en el catálogo de ATGO.</div></div>` : '';
+  const nq = innerWidth >= 700 ? 8 : 4;
+  return `<h2>Material</h2>` + m.kits.slice(0, 2).map(kit => {
+    const p = almPrincipal(kit), otros = [...kit.equipo, ...kit.pieza, ...kit.cable].filter(x => x !== p && x.n > 0 && !x.alt).length, q = p ? quienM(p.c, r) : [];
+    const est = m.sinMaterial || !kit.conStock ? '<span class="mat sin">Sin material en tu perfil</span>' : kit.equipoSin ? '<span class="mat pos">Sin equipo completo · hay recambios</span>' : '<span class="mat">Hay material</span>';
+    return `<div class="matf"><div class="l1"><b class="n">${esc(kit.modelo)}</b>${est}</div>
+      ${p ? `<div class="s">${esc(p.d)}${p.posible ? ' <small class="m">(comprobar)</small>' : ''}</div><div class="m">${esc(q.slice(0, nq).map(quienTxt).join(' · '))}${q.length > nq ? ' · y ' + (q.length - nq) + ' más' : ''}</div>` : `<div class="m">${kit.conStock ? '' : 'Nadie de tu perfil tiene el equipo, recambios ni cables de este modelo. Se puede atender igual: diagnosticar o reparar sin cambiar el equipo.'}</div>`}
+      ${otros ? `<div class="m">Y ${plural(otros, 'artículo')} más compatible${otros === 1 ? '' : 's'} (recambios o cables): míralos en la PWA.</div>` : ''}</div>`;
+  }).join('') + `<div class="m" style="margin:4px 2px">Stock de las ${hora(AG.at)} · solo almacenes de ${esc(E.perfil)}</div>`;
 }
 // ---- Actividad: cierres (técnico a técnico, solo al usar la pestaña) y cambios de estado, por día y franja ----
 const PREF_ACT = 'despachoMovilActividad_v1';
@@ -472,6 +736,7 @@ async function cargar(completa) {
   if (recargar) { recargar = false; if (perfil !== E.perfil) { cargar(completa); return; } }
   pintar();
   if (rapida && PA.dia === 0 && !sesionMala && !cierresAlDia()) cargarCierres();   // fuera de jornada interesan los cierres de hoy
+  if (!sesionMala) cargarAlmacen();   // en segundo plano, solo si el stock tiene más de 3 h o es de otro perfil
 }
 
 // ---- Interfaz: todo dentro de su propio espacio, sin mezclarse con la página de ATGO ----
@@ -564,7 +829,9 @@ h2.hu{color:var(--rojo)}
 .hoja{max-height:92%;overflow:auto}.lista{display:grid;gap:6px}
 .lb{display:grid;gap:3px;font-size:13px;color:var(--dim)}.lb input{margin:0;color:var(--ink)}
 .nota{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--p2);font-size:13px}.nota span{flex:1}
-.okm{color:var(--ok);font-weight:600}.errm{color:var(--rojo);font-weight:600}
+.okm{color:var(--ok);font-weight:600}
+.mat{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent);overflow-wrap:anywhere}.mat.pos{color:var(--aviso);background:color-mix(in srgb,var(--aviso) 14%,transparent)}.mat.sin{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 13%,transparent);font-weight:700}
+.matf{display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}.matf .mat{margin-top:0}.errm{color:var(--rojo);font-weight:600}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
 </style>
@@ -578,7 +845,7 @@ const TITULOS = { hoy: 'Hoy', sin: 'Sin asignar', inc: 'Incidencias', act: 'Acti
 function tarjeta(r, extra, nueva) {
   const c = cad(r), nv = c ? cadNivel(c) : '';
   return `<button class="c" data-a="ficha" data-k="${esc(r.key)}" style="--e:${estadoColor(r.estado)}"><span class="l1">${nueva ? '<span class="nv">Nueva</span>' : ''}<span class="n">${esc(String(r.num).slice(-6))}</span><span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado)}</span>${c ? `<span class="cad ${nv}">${nv === 'venc' ? 'Caducó' : 'Caduca'} ${esc(cadTexto(c))}</span>` : ''}</span>
-    <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div></button>`;
+    <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div>${/^XXX/i.test(r.operario) ? etiquetaMat(r) : ''}</button>`;
 }
 const porCad = (a, b) => { const x = cad(a), y = cad(b); return (x ? x.ts : 9e15) - (y ? y.ts : 9e15); };
 function resumenHoy() {
@@ -655,7 +922,7 @@ function vistaInc() {
 }
 function pintarEstado() {
   $('ti').textContent = TITULOS[tab];
-  $('est').textContent = cargando ? (total ? 'Cargando ' + fin + '/' + total : 'Cargando…') : E.at ? 'Datos de las ' + hora(E.at) + (iso(new Date(E.at)) === iso() ? '' : ' del ' + new Date(E.at).toLocaleDateString('es-ES')) + (E.rapida ? ' · rápida' : '') : 'Sin datos';
+  $('est').textContent = cargando ? (total ? 'Cargando ' + fin + '/' + total : 'Cargando…') : E.at ? 'Datos de las ' + hora(E.at) + (iso(new Date(E.at)) === iso() ? '' : ' del ' + new Date(E.at).toLocaleDateString('es-ES')) + (E.rapida ? ' · rápida' : '') + (almLeyendo ? ' · leyendo almacén' : '') : 'Sin datos';
   $('bar').style.width = cargando && total ? Math.round(fin / total * 100) + '%' : '0';
   const a = sesionMala ? 'Sesión de ATGO caducada. Pulsa ⋮, «Volver a ATGO», inicia sesión y abre de nuevo Despacho.' : aviso || (!cargando && fallos ? plural(fallos, 'técnico') + ' sin actualizar: pulsa ⟳' : '');
   $('av').hidden = !a; $('av').textContent = a;
@@ -686,6 +953,7 @@ async function abrirFicha(k, sinHistorial) {
     <div class="s" style="font-size:17px;margin:8px 0 2px">${esc(r.descSede || '—')}</div><div class="m">${esc(r.descCliente || '')}</div>
     <div class="acc">${!esCerrado(r.estado) && todas().some(x => x.key === k) ? `<button type="button" class="prim" data-a="asignar" data-k="${esc(k)}">${/^XXX/i.test(r.operario) ? 'Asignar técnico' : 'Reasignar o cambiar visita'}</button>` : ''}${tel.length >= 6 ? `<a href="tel:${esc(tel)}">Llamar a la tienda</a>` : ''}${r.domicilio ? `<a href="${esc(mapa)}" target="_blank" rel="noopener">Ver en Maps</a>` : ''}${mail ? `<a href="mailto:${esc(mail)}">Correo</a>` : ''}<a href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>${EN_APP ? `<button type="button" data-a="atgo" data-k="${esc(k)}">Abrir en ATGO</button>` : `<a href="${esc(r.url)}" target="_blank" rel="noopener">Abrir en ATGO</a>`}</div>
     <dl>${datos.map(([t, v]) => fila(t, v)).join('')}</dl>
+    ${fichaMat(r)}
     <h2>Hilo</h2><div id="hi"><div class="vac">Cargando el hilo…</div></div></div>`;
   f.hidden = false; f.dataset.k = k;
   if (!sinHistorial) history.pushState({ despachoMovil: 1 }, '');
@@ -699,12 +967,12 @@ const fechaInput = es => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(es || ''
 function abrirAsignar(k, todasZ) {
   const varias = k === 'sel', ks = varias ? selVivas() : [k], r = ticket(ks[0]); if (!r) return;
   const pool = /^XXX/i.test(r.operario), sug = pool ? zonaPool(r) : (zonaDeTexto(r.provincia) || zonaDe(r.operario)), actual = cleanInitials(r.operario);
-  const po = resumenHoy(), nom = {}, ab = {};
+  const po = resumenHoy(), nom = {}, ab = {}, conMat = varias ? new Set() : opsConM(r);
   filas().forEach(x => { const o = cleanInitials(x.operario); if (x.desOperario) nom[o] = x.desOperario; if (!esCerrado(x.estado)) ab[o] = (ab[o] || 0) + 1; });
   let zs = (todasZ ? ZONAS_BASE : zonasDe(E.perfil)).slice();
   if (!zs.some(z => z.nombre === sug)) { const z = ZONAS_BASE.find(x => x.nombre === sug); if (z) zs.unshift(z); }
   zs = zs.sort((a, b) => (b.nombre === sug) - (a.nombre === sug));
-  const lista = zs.map(z => `<div class="sub">${esc(z.nombre)}${z.nombre === sug ? ' · zona de la sede' : ''}</div>` + z.ops.map(op => `<button class="atn${op === actual ? ' on' : ''}" data-a="eligetec" data-k="${esc(k)}" data-v="${esc(op)}"><b>${esc(op)} <small>${esc(nombreTec(nom[op]))}</small></b><span>${plural((po[op] || []).length, 'visita')} hoy · ${plural(ab[op] || 0, 'abierta')}${op === actual ? ' · la tiene ahora' : ''}</span></button>`).join('')).join('');
+  const lista = zs.map(z => `<div class="sub">${esc(z.nombre)}${z.nombre === sug ? ' · zona de la sede' : ''}</div>` + z.ops.map(op => `<button class="atn${op === actual ? ' on' : ''}" data-a="eligetec" data-k="${esc(k)}" data-v="${esc(op)}"><b>${esc(op)} <small>${esc(nombreTec(nom[op]))}</small></b><span>${plural((po[op] || []).length, 'visita')} hoy · ${plural(ab[op] || 0, 'abierta')}${op === actual ? ' · la tiene ahora' : ''}${conMat.has(op) ? ' · <b class="okm">tiene material</b>' : ''}</span></button>`).join('')).join('');
   const m = $('me');
   m.innerHTML = `<div class="hoja" role="dialog" aria-label="Elegir técnico"><h3>${varias ? 'Asignar ' + plural(ks.length, 'incidencia') : (pool ? 'Asignar' : 'Reasignar') + ' ' + esc(String(r.num).slice(-6)) + ' · ' + esc(r.descSede || '')}</h3><div class="lista">${lista}${todasZ ? '' : `<button class="fila" data-a="masz" data-k="${esc(k)}">Ver todas las zonas</button>`}</div><button class="fila" data-a="cmenu">Cancelar</button></div>`;
   m.hidden = false;

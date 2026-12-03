@@ -115,6 +115,7 @@ El stock **en positivo** de los almacenes de ATGO, como un pequeño ERP de consu
   - Si el ticket no concreta la versión («TM-T88», «IBM 4610»), salen todas con «otra versión» para que lo compruebes. Si del modelo exacto no hay stock, las otras versiones salen como «alternativa».
   - En **Sin asignar**, una etiqueta con el modelo y quién tiene el equipo más cerca (en rojo «Sin material» si no hay); al pulsarla se abre la ficha. **Al asignar**, los técnicos con el equipo o un recambio de ese modelo salen con «tiene material».
   - En la búsqueda de Almacén, debajo de quién lo tiene, salen también los artículos dados de alta **sin stock**.
+- **En Despacho móvil (app Android):** en Sin asignar, una etiqueta con el modelo y quién lo tiene (o «Sin material en tu perfil», en rojo); en la ficha, un bloque Material; al asignar, «tiene material». El móvil solo lee los almacenes del perfil elegido, cada 3 horas y en segundo plano; si los datos tienen más de 3 horas no enseña nada hasta tenerlos al día. El detalle completo (recambios, cables, sin stock) está en la PWA.
 - El stock se lee con la pestaña de ATGO (o el servidor) al abrir Almacén si tiene más de 3 horas, y tarda alrededor de un minuto. El servidor lo refresca solo cada 3 horas los laborables de 7 a 20 h.
 
 ### Control (perfil COORD)
