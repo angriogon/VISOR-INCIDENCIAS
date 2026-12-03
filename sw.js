@@ -1,6 +1,6 @@
 // Service worker del Panel de Despacho.
 // Sube VERSION cada vez que publiques cambios para que la app instalada se actualice.
-const VERSION = 'despacho-v1.55.0';
+const VERSION = 'despacho-v1.56.0';
 const SHELL = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const SHELL = [
   './prioridades.js',
   './alta.js',
   './analisis.js',
+  './almacen.js',
   './ajustes.js',
   './styles.css',
   './manifest.webmanifest',

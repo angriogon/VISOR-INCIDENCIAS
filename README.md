@@ -40,7 +40,7 @@ Web: **https://angriogon.github.io/VISOR-INCIDENCIAS/**. Son archivos estáticos
 - **Técnicos (nómina)** (⚙ › Técnicos):
   - Lista por zonas: pulsa un técnico para editar su nombre, zona, habilidades, si está de baja y sus vacaciones, o para quitarlo de la nómina. **+ Añadir técnico** da de alta uno nuevo en su zona; entra en ese perfil y en COORD.
   - Desde un DSP solo se editan sus técnicos (los demás se ven con un candado); desde COORD, todos.
-  - Marca a un técnico **de baja** o pon sus **vacaciones** (fechas de inicio y fin). Mientras dure, no sale en Incidencias ni en Planificación y no se propone al asignar; vuelve solo al acabar las vacaciones.
+  - Marca a un técnico **de baja** o pon sus **vacaciones** (fechas de inicio y fin). Mientras dure, no sale en Incidencias y no se propone al asignar; vuelve solo al acabar las vacaciones.
   - Si le quedan incidencias, un aviso en Incidencias las cuenta y permite verlas para reasignarlas. Al asignar a alguien de vacaciones ese día, la confirmación lo avisa.
   - Las altas, las bajas de la nómina y los cambios de zona se aplican al recargar.
 
@@ -60,13 +60,12 @@ En pantallas anchas, tres columnas (dos en portátil, una en tablet). Cada colum
 - **Revisión de la mañana** (también en Control): incidencias sin cerrar, en cualquier estado, con fecha de visita de los últimos 7 días, agrupadas por día y con lo que hizo el técnico según el hilo. En cada DSP, las de sus técnicos; en COORD, todas, asignadas o no. Se pueden abrir, marcar como revisadas (vuelven mañana si siguen abiertas), replanificar en bloque o recordar por WhatsApp.
 - **Mañana listo:** lo que falta por dejar resuelto para el próximo laborable (en rojo a partir de las 15:00).
 - **Sin cerrar hoy** (solo si hay): visitas de hoy sin finalizar, con «Recordar» por WhatsApp.
-- **Mis cambios:** todo lo hecho en ATGO desde Despacho, con su resultado.
-- **Propuesta del día:** reparte lo pendiente de asignar de tu zona; se revisa y se aplica con confirmación.
-- **Copiar resumen** del día e **Informe semanal**, con histórico de 8 semanas.
+- **Informe semanal**, con histórico de 8 semanas.
+- **Mis cambios** (abajo en el menú lateral, discreto; en rojo si algo falló): todo lo hecho en ATGO desde Despacho, con su resultado.
 
 **Pendiente por tipo:** solo sale lo que tiene algo, de más a menos urgente (rojo, ámbar, gris). Las que tienen lista se despliegan al pulsarlas; las demás llevan a donde se resuelven:
 - Caducidades vencidas y de las próximas 48 h, solo de PRESENCIAL, PTE. MOVER MATERIAL y MATERIAL PTE. FABRICANTE (en el resto de estados la caducidad no cuenta).
-- Sin asignar de tu zona (→ Sin asignar). Las rutas no hace falta enviarlas: los técnicos las ven en ATGO desde el móvil (el WhatsApp de Planificación sigue disponible si quieres mandarla).
+- Sin asignar de tu zona (→ Sin asignar). Las rutas no hace falta enviarlas: los técnicos las ven en ATGO desde el móvil.
 - **Sedes con 2 técnicos:** una misma sede o dirección con incidencias en PRESENCIAL de dos técnicos distintos; las del mismo día, primero.
 - Conflictos del próximo laborable (dos citas a la misma hora en la misma sede no cuentan como solape).
 - Material movido (listas para visita) o pendiente de mover.
@@ -97,12 +96,19 @@ Un bloque por técnico, agrupados por zona:
 - **Cerradas · últimos 15 días** en cada técnico.
 - **Seleccionar** (con ATGO conectado): marca varias incidencias pulsando la línea, por estado («Marcar todas») o todas las de un técnico, y abajo elige otro técnico y, si quieres, otra fecha de visita (vacía = cada una conserva la suya). Pide confirmación y comprueba cada ficha.
 
-### Planificación
-La semana por técnico y día (cada zona se pliega pulsando su nombre; los iconos de arriba pliegan o despliegan todas, y plegada muestra el total por día), con número de visitas, **carga en horas** (verde, ámbar o rojo) y ⚠ cuando hay conflicto. Respeta los festivos.
-- **Arrastrar y soltar** desde *Por planificar* (sin asignar, vencidas y sin fecha) o entre casillas.
-- **Asignar en bloque** y **Replanificar vencidas**: se envían de una vez y ATGO las guarda de 4 en 4.
-- **Clic en una casilla:** sus visitas, la ruta en Google Maps (recogida en GLS de 9:00 a 10:00) y **Rellenar el día**, que propone hasta 6 visitas.
-- **Clic en un día:** su detalle, con **WhatsApp** de la ruta a cada técnico («Enviar todas las rutas»), **Correos del día** y **Mapa** con las rutas, los km y los minutos entre visitas. El mapa abre al momento: las direcciones de la semana se sitúan antes, en segundo plano, y las que falten aparecen solas.
+### Almacén
+El stock **en positivo** de los almacenes de ATGO, como un pequeño ERP de consulta (no cambia nada en ATGO).
+- **A la izquierda**, por zona: cada técnico con todos sus almacenes juntos (vankit, genérico o ASSDA) y los almacenes de operaciones. **Mi perfil** muestra tus zonas; **Todos**, el resto de España. Los almacenes de consumido, destruido o averías no salen.
+- **A la derecha**, lo que tiene el elegido, por tipo (impresión, lectores, balanzas, cajones, equipos, red, cables y alimentación, pago). Pulsa un artículo para ver quién más lo tiene.
+- **Buscar** un artículo, un código o un modelo (con o sin guiones: «4610-1NR» o «46101nr»): ves cada artículo y qué técnicos y almacenes lo tienen.
+- **Cruce con las incidencias:** Despacho lee del motivo de apertura la marca y el modelo (p. ej. «Pistola Datalogic GD4430») y lo busca en el **catálogo de ATGO** (todos los artículos dados de alta, tengan stock o no). En la **ficha › Resumen › Material**, por cada modelo:
+  - **Equipo completo**, **Recambios** (cabezal, cristal, carcasa…) y **Cables y alimentación** (también los que citan el código del equipo, como «CABLE USB PARA CRF00054»), cada uno con sus unidades y quién lo tiene, del más cercano al más lejano. «Por la avería» marca el recambio que encaja con lo que describe el ticket.
+  - **Genéricos de la marca · comprobar:** cables de esa marca sin modelo concreto.
+  - Lo que no tiene stock sale con **Sin stock** en rojo. Si de ese modelo no hay nada, la ficha avisa con **SIN MATERIAL**: la incidencia se atiende igual (el técnico va a diagnosticar o a reparar sin cambiar el equipo). Si falta el equipo completo pero hay recambios, avisa en ámbar.
+  - Si el ticket no concreta la versión («TM-T88», «IBM 4610»), salen todas con «otra versión» para que lo compruebes. Si del modelo exacto no hay stock, las otras versiones salen como «alternativa».
+  - En **Sin asignar**, una etiqueta con el modelo y quién tiene el equipo más cerca (en rojo «Sin material» si no hay); al pulsarla se abre la ficha. **Al asignar**, los técnicos con el equipo o un recambio de ese modelo salen con «tiene material».
+  - En la búsqueda de Almacén, debajo de quién lo tiene, salen también los artículos dados de alta **sin stock**.
+- El stock se lee con la pestaña de ATGO (o el servidor) al abrir Almacén si tiene más de 3 horas, y tarda alrededor de un minuto. El servidor lo refresca solo cada 3 horas los laborables de 7 a 20 h.
 
 ### Control (perfil COORD)
 
@@ -172,8 +178,8 @@ Ventana propia con las secciones a la izquierda; cada opción va en una fila con
   - **Tema** (como Windows, claro u oscuro), **color** (naranja, azul ATGO, verde, morado o grafito), **densidad** y **zoom** (100–150 %).
   - **Accesibilidad:** **modo accesible**, que activa de una vez el alto contraste, el foco visible, los botones grandes, los enlaces subrayados y quita las animaciones; cada opción se puede activar por separado y hay una letra de lectura fácil. Siempre activo: «Saltar al contenido», foco dentro de las ventanas y nombres para lectores de pantalla.
 - **Equipo:** perfil activo y gestión de perfiles, elegir el perfil según el usuario de ATGO y nómina de técnicos.
-- **Festivos** (nacionales incluidos; se añaden los autonómicos y locales) · **WhatsApp** (plantillas).
-- **Datos:** copia automática en **OneDrive** (cada 10 minutos y una por día de los últimos 7) y manual, **exportar a Excel** (incidencias o planificación de la semana), informe semanal, espacio usado y **diagnóstico**.
+- **Festivos** (nacionales incluidos; se añaden los autonómicos y locales) · **WhatsApp** (plantillas de la ficha y teléfonos de los técnicos).
+- **Datos:** copia automática en **OneDrive** (cada 10 minutos y una por día de los últimos 7) y manual, **exportar a Excel** (incidencias), informe semanal, espacio usado y **diagnóstico**.
 - **Atajos:**
   - `1`–`4`: pestañas.
   - `J` / `K`: moverse por la lista; `Enter`: abrir la ficha.
@@ -191,12 +197,13 @@ Las incidencias vienen de ATGO y no se guardan fuera del navegador. Las notas, l
 |---|---|
 | `index.html`, `styles.css` | Estructura y estilos |
 | `dia.js` | Mi día, novedades, avisos, ficha, notas, hilos, buscador y copia de seguridad |
-| `herramientas.js` | Cerradas, material, caducidad, ruta y GLS, técnico sugerido, correos, informe semanal y OneDrive |
+| `herramientas.js` | Cerradas, material, caducidad, ruta y GLS, técnico sugerido, informe semanal y OneDrive |
 | `edicion.js` | Escrituras en ATGO (comentario, estado, asignar, lote) con su comprobación |
-| `panel.js` | Sin asignar, recomendación, duración, reincidencias, Planificación, rellenar el día y mapa |
+| `panel.js` | Sin asignar, recomendación, duración, reincidencias, asignación en bloque y coordenadas |
 | `coord.js` | Panel de Control de COORD, informes en Excel y tabla densa de Incidencias |
-| `prioridades.js` | Qué hacer ahora, Propuesta del día y Mañana listo |
-| `app.js` | Configuración (`ZONAS_BASE`, perfiles, estados), Incidencias, día de Planificación, WhatsApp y recepción de ATGO |
+| `prioridades.js` | Qué hacer ahora y Mañana listo |
+| `almacen.js` | Almacén: stock de técnicos y operaciones, búsqueda y cruce del material con las incidencias |
+| `app.js` | Configuración (`ZONAS_BASE`, perfiles, estados), Incidencias, WhatsApp de la ficha y recepción de ATGO |
 | `ajustes.js` | Ajustes, perfiles y nómina, apariencia y accesibilidad, novedades, atajos, avisos del día y Excel |
 | `atgo-sync.js` | Sincronización que corre dentro de la pestaña de ATGO (la extensión lleva su copia; el favorito carga esta) |
 | `sw.js`, `manifest.webmanifest`, iconos | Instalación y funcionamiento sin conexión |

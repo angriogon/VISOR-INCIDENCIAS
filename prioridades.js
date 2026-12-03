@@ -1,4 +1,4 @@
-// ===== Ayudas de decisión del DSP: qué hacer ahora, propuesta del día y «Mañana listo» =====
+// ===== Ayudas de decisión del DSP: qué hacer ahora y «Mañana listo» =====
 // Son ventanas que se abren con un botón: no añaden secciones a Mi día. Solo leen datos; lo único que escribe en ATGO
 // es «Planificar», y lo hace por asignarLote (confirmación, comprobación campo a campo y sin reintentos).
 
@@ -41,8 +41,6 @@ function queHacerLista() {
   rutaHoy().forEach(x => { const r = x.r, op = cleanInitials(x.op); if (x.st === 'p' && r.desdeHora && TECNICOS.includes(op) && horaMin(r.desdeHora) + 30 < nowMin) pon(r, 78, `${op} no ha iniciado la visita de las ${r.desdeHora}`); });
   material().listos.forEach(x => { if (!parseEs(x.r.fVisita)) pon(x.r, 65, 'Material listo: falta planificar la visita'); });
   eventos.filter(e => e.tipo === 'comentario' && !e.visto && ahora - e.ts < 3 * 86400000).forEach(e => { const r = ticketDe(e.key); if (r && TECNICOS.includes(cleanInitials(r.operario))) pon(r, 55, 'Comentario nuevo de ' + (e.autor || e.op)); });
-  const fm = ddmmyyyy(nextWorkday());
-  Object.keys(envios[fm] || {}).forEach(op => { const st = estadoEnvio(op, fm), r = st && st.cambiada && rows.find(x => x.fVisita === fm && x.operario === op && esPresencial(x)); if (r) pon(r, 68, `La ruta de ${cleanInitials(op)} cambió tras enviarla: reenvíala`); });
   const cad = r => { const c = caducidad(r); return c ? c.ts : 9e15; };
   return [...lista.values()].sort((a, b) => b.peso - a.peso || cad(a.r) - cad(b.r));
 }
@@ -52,65 +50,6 @@ function abrirQueHacer() {
   m.innerHTML = `<div class="md-box md-qh"><div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Qué hacer ahora</div><div class="dw-sub">${l.length ? plural(l.length, 'incidencia') + ' por orden de riesgo. Pulsa una para abrir su ficha.' : 'Nada urgente.'}</div></div><button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
     ${vis.length ? `<div class="qh-lista">${vis.map(x => { const r = x.r, op = cleanInitials(r.operario); return `<button class="qh-it" onclick="cerrarModal();openTicket('${jsq(tkey(r))}')"><span class="qh-dot n${nivel(x.peso)}"></span><span class="mono">${esc(String(r.num).slice(-5))}</span><b>${esc(esPool(r) ? 'Sin asig.' : op)}</b><span class="qh-sede">${esc(r.descCliente || '—')}<small>${esc(r.descSede || '')}${r.poblacion ? ' · ' + esc(r.poblacion) : ''}</small></span><span class="qh-mot">${esc(x.motivo)}</span></button>`; }).join('')}</div>${l.length > QH_MAX ? `<div class="dempty">Y ${l.length - QH_MAX} más de menor riesgo.</div>` : ''}` : '<div class="dempty">Todo al día.</div>'}</div>`;
   m.hidden = false;
-}
-
-// ---- Propuesta del día: reparte lo pendiente de asignar de la zona; tú la revisas y la aplicas ----
-let propFecha = '', propSel = {};
-function propuestaDia(fecha) {
-  const extra = {}, juntos = {};
-  return sinListas().mias.map(r => {
-    const pob = poblacionDe(r);
-    const rec = (recomendar(r, fecha) || []).map(x => ({ ...x, total: x.score + (extra[x.op] || 0) - (pob && juntos[x.op + '|' + pob] ? 1.5 : 0) })).sort((a, b) => a.total - b.total);
-    const op = rec.length ? rec[0].op : '';
-    if (op) { extra[op] = (extra[op] || 0) + 1; if (pob) juntos[op + '|' + pob] = true; }
-    return { r, op, rec };
-  });
-}
-function abrirPropuesta() { propFecha = isoHoy(nextWorkday()); propSel = {}; mostrarPropuesta(); }
-function mostrarPropuesta() {
-  const m = document.getElementById('modal'); m.innerHTML = '<div class="md-box md-qh" id="propBox"></div>'; m.hidden = false; renderPropuesta();
-}
-function propFechaCambia(v) { if (v) { propFecha = v; propSel = {}; renderPropuesta(); } }
-let propVista = 'lista';
-function propCambiaVista(v) { propVista = v; renderPropuesta(); }
-function propArrastra(ev) { ev.dataTransfer.setData('text/plain', ev.currentTarget.dataset.k); ev.dataTransfer.effectAllowed = 'move'; }
-function propSoltar(ev, op) {
-  ev.preventDefault();
-  const k = ev.dataTransfer.getData('text/plain'); if (!k || !propSel[k]) return;
-  propSel[k].op = op; propSel[k].on = !!op; renderPropuesta();
-}
-function propTableroHtml(l) {
-  const f = ddmmyyyy(new Date(propFecha + 'T12:00'));
-  l.forEach(x => { const k = tkey(x.r); propSel[k] = propSel[k] || { on: !!x.op, op: x.op }; });
-  const ops = [...new Set([...l.map(x => propSel[tkey(x.r)].op).filter(Boolean), ...l.flatMap(x => x.rec.slice(0, 3).map(y => y.op))])].sort();
-  const tarj = x => `<div class="pt-t" draggable="true" data-k="${esc(tkey(x.r))}" ondragstart="propArrastra(event)" title="${esc(x.r.descSede || '')}"><b class="mono">${esc(String(x.r.num).slice(-5))}</b><span>${esc(x.r.descSede || x.r.descCliente || '—')}</span><small>${esc(x.r.poblacion || '')}</small></div>`;
-  const col = (op, tit, sub, its) => `<section class="pt-c" ondragover="event.preventDefault()" ondrop="propSoltar(event,'${jsq(op)}')"><h4>${esc(tit)} <small>${esc(sub)}</small></h4>${its.map(tarj).join('') || '<div class="pt-v">Suelta aquí</div>'}</section>`;
-  const de = op => l.filter(x => propSel[tkey(x.r)].op === op);
-  return `<div class="pt">${col('', 'Sin técnico', '', de(''))}${ops.map(op => { const its = de(op), m = cargaMin(op, f) + its.reduce((s, x) => s + (estimarMin(x.r) || 0), 0); return col(op, op, m ? fmtMin(m) : plural(its.length, 'visita'), its); }).join('')}</div>`;
-}
-function propMarcadas() { return Object.entries(propSel).filter(([, e]) => e.on && e.op); }
-function propBarra() { const b = document.getElementById('propOk'); if (b) { const n = propMarcadas().length; b.disabled = !n; b.textContent = n ? 'Planificar ' + plural(n, 'incidencia') + ' en ATGO' : 'Marca alguna incidencia'; } }
-function renderPropuesta() {
-  const box = document.getElementById('propBox'); if (!box) return;
-  const l = propuestaDia(new Date(propFecha + 'T12:00'));
-  const fila = x => {
-    const r = x.r, k = tkey(r), e = propSel[k] = propSel[k] || { on: !!x.op, op: x.op }, tras = visitaTrasCaducar(r, propFecha);
-    return `<div class="pd-fila"><input type="checkbox" ${e.on ? 'checked' : ''} aria-label="Incluir ${esc(r.num)}" onchange="propSel['${jsq(k)}'].on=this.checked;propBarra()">
-      <a href="#" class="mono" onclick="cerrarModal();openTicket('${jsq(k)}');return false">${esc(String(r.num).slice(-5))}</a>
-      <span>${esc(r.descCliente || '—')}<small>${esc(r.descSede || '')}${r.poblacion ? ' · ' + esc(r.poblacion) : ''}${tras ? ' · <b class="ctl-alta">caduca antes de esa fecha</b>' : ''}</small></span>
-      <select aria-label="Técnico para ${esc(r.num)}" onchange="propSel['${jsq(k)}'].op=this.value;propSel['${jsq(k)}'].on=!!this.value;this.closest('.pd-fila').querySelector('input').checked=!!this.value;propBarra()">${opcionesTecnico(x.rec, e.op, 'Sin técnico')}</select></div>`;
-  };
-  box.innerHTML = `<div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Propuesta del día</div><div class="dw-sub">Reparto de lo pendiente de asignar de tu zona, según carga, población y disponibilidad. No se guarda nada hasta que lo apliques y lo confirmes.</div></div><button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
-    <div class="pd-cab"><label>Fecha de visita <input type="date" value="${esc(propFecha)}" onchange="propFechaCambia(this.value)"></label><span class="dim">${plural(l.length, 'incidencia')}</span><span class="seg mini" role="group" aria-label="Vista">${[['lista', 'Lista'], ['tablero', 'Tablero']].map(([v, t]) => `<button class="segb${propVista === v ? ' on' : ''}" aria-pressed="${propVista === v}" onclick="propCambiaVista('${v}')">${t}</button>`).join('')}</span></div>
-    ${l.length ? `${propVista === 'tablero' ? propTableroHtml(l) : `<div class="qh-lista">${l.map(fila).join('')}</div>`}<div class="pd-pie"><span class="hint">Se pide confirmación y cada ficha se comprueba en ATGO.</span><button class="btn pri" id="propOk" onclick="propAplicar()"></button></div>` : '<div class="dempty">No hay nada pendiente de asignar en tu zona.</div>'}`;
-  propBarra();
-}
-async function propAplicar() {
-  const items = propMarcadas().map(([key, e]) => ({ key, codOpe: e.op, fechaVisita: propFecha }));
-  if (!items.length) return;
-  const res = await asignarLote(items, 'Propuesta del día');
-  if (res) { res.okKeys.forEach(k => delete propSel[k]); refreshVisible(); if (res.mal.length) return; }   // si algo falló, queda a la vista el motivo
-  mostrarPropuesta();
 }
 
 // ---- Mañana listo: lo que queda por dejar resuelto antes de terminar la jornada ----

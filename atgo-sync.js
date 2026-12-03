@@ -23,7 +23,7 @@
   const TIMEOUT_MS = 120000;
   // Versión de este script: Despacho la compara con la suya (SYNC_VERSION en app.js) y avisa si esta pestaña
   // sigue con una versión antigua (hay que recargarla). Súbela cuando cambie este archivo.
-  const SYNC_VERSION = '1.42.5';
+  const SYNC_VERSION = '1.43.0';
 
   if (location.hostname !== 'atgo.tier1.es') { alert('Abre primero https://atgo.tier1.es e inicia sesión.'); return; }
 
@@ -119,8 +119,61 @@
       editar(e.data, e.source);
     } else if (e.data.type === 'despacho-estado' && Array.isArray(e.data.keys)) {
       enviarEstados(e.data.keys, e.source);
+    } else if (e.data.type === 'despacho-almacen') {
+      enviarAlmacen(e.data.codigos, e.source);
     }
   });
+
+  // ===== Almacén: stock en positivo de cada almacén (solo lectura, como la pantalla «Stock almacén» de ATGO) =====
+  // ATGO solo lista los almacenes del usuario; los de técnicos y de operaciones salen de los traspasos recientes
+  // (y de los códigos que Despacho ya conoce). Por almacén: /articulos-almacen?codAlm=X con stock > 0.
+  let almacenEnCurso = false;
+  async function leerAtgo(ruta) {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await fetch('/api/v1/atgo' + ruta, { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/json' } });
+        if (r.ok) return await r.json();
+        if (i >= 1 || (r.status < 500 && r.status !== 429)) throw new Error('ATGO respondió ' + r.status);
+      } catch (e) { if (i >= 1) throw e; }
+      await new Promise(res => setTimeout(res, 3000));
+    }
+  }
+  async function enviarAlmacen(conocidos, dest) {
+    if (almacenEnCurso) return;
+    almacenEnCurso = true;
+    const t0 = Date.now(), cat = {}, filas = [], fallos = [];
+    const aviso = (fin, total) => { try { dest.postMessage({ type: 'atgo-almacen-prog', fin, total }, PWA_ORIGIN); } catch (e) {} };
+    try {
+      (Array.isArray(conocidos) ? conocidos : []).slice(0, 600).forEach(c => { c = String(c || '').trim(); if (/^[^\s"'<>&]{1,12}$/.test(c)) cat[c] = cat[c] || ''; });
+      try { const l = await leerAtgo('/traspaso-almacen/almacenes'); (Array.isArray(l) ? l : []).forEach(a => { if (a && a.codAlm) cat[a.codAlm] = a.desAlm || cat[a.codAlm] || ''; }); } catch (e) {}
+      for (let p = 0; p < 10; p++) {
+        const d = await leerAtgo('/traspaso-almacen?page=' + p + '&size=200'), l = (d && Array.isArray(d.content)) ? d.content : [];
+        l.forEach(x => { if (x.codAlm) cat[x.codAlm] = x.desAlm || cat[x.codAlm] || ''; [x.almOrg, x.almDes].forEach(c => { if (c && !(c in cat)) cat[c] = ''; }); });
+        if (d.last !== false || !l.length) break;
+      }
+      // Catálogo maestro (todos los artículos dados de alta, también los que hoy no tienen stock): para avisar de «sin material»
+      const articulos = [];
+      try { const l = await leerAtgo('/articulo'); (Array.isArray(l) ? l : []).forEach(a => { const c = String((a && a.codArt) || '').trim(), d = String((a && a.desArt) || '').trim(); if (c && /[A-Za-zÀ-ÿ].*[A-Za-zÀ-ÿ].*[A-Za-zÀ-ÿ]/.test(d)) articulos.push([c, d]); }); } catch (e) {}
+      const cola = Object.keys(cat), total = cola.length; let fin = 0; aviso(0, total);
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        while (cola.length) {
+          const c = cola.shift();
+          try {
+            for (let p = 0; p < 20; p++) {
+              const d = await leerAtgo('/articulos-almacen?page=' + p + '&size=200&codAlm=' + encodeURIComponent(c) + '&q=' + encodeURIComponent('stock.greaterThan=0')), l = (d && Array.isArray(d.content)) ? d.content : [];
+              l.forEach(a => { if (!cat[c] && a.desAlm) cat[c] = a.desAlm; if (Number(a.stock) > 0) filas.push([c, String(a.codArt || '').trim(), String(a.desArt || '').trim(), Number(a.stock) || 0, Number(a.stockReal) || 0, a.tieneNumSerie ? 1 : 0]); });
+              if (d.last !== false || !l.length) break;
+            }
+          } catch (e) { fallos.push(c); }
+          if (++fin % 10 === 0) aviso(fin, total);
+        }
+      }));
+      const almacenes = {}; Object.entries(cat).forEach(([c, d]) => { almacenes[c] = String(d || '').trim(); });
+      dest.postMessage({ type: 'atgo-almacen', at: Date.now(), segundos: Math.round((Date.now() - t0) / 1000), almacenes, filas, articulos, fallos }, PWA_ORIGIN);
+    } catch (e) {
+      try { dest.postMessage({ type: 'atgo-almacen', error: /401|403/.test(e.message) ? 'La sesión de ATGO ha caducado' : 'No se pudo leer el almacén: ' + e.message }, PWA_ORIGIN); } catch (e2) {}
+    } finally { almacenEnCurso = false; }
+  }
 
   // ===== Estado actual de tickets que salieron de la lista (¿cerrados o en otro estado?) =====
   async function getEstado(key) {

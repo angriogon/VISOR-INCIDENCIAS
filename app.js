@@ -212,7 +212,7 @@ async function quitarDatos(){
   document.getElementById('dataView').style.display = 'none';
   document.getElementById('fileStatus').textContent = 'Sin datos';
   document.getElementById('fileInput').value = '';
-  refreshVisible();   // Mi día, Sin asignar y Planificación también se vacían
+  refreshVisible();   // Mi día y Sin asignar también se vacían
 }
 
 const ESTADOS_N = ESTADOS.map(norm);
@@ -227,7 +227,6 @@ function setRows(newRows, label, keepView){
   document.getElementById('dataView').style.display = 'block';
   renderFilters();
   render();
-  if (document.getElementById('viewMan').style.display !== 'none') renderManana();
   if (document.getElementById('viewDia').style.display !== 'none') renderDia();
 }
 
@@ -304,18 +303,10 @@ function borrarFiltro(i){ filtrosGuardados.splice(i, 1); lsSet(FILTROS_KEY, filt
 function filteredRows(){ return rows.filter(r => enZona(r) && pasaFiltro(r)); }
 
 // ---- Filtro por DSP (perfiles con técnicos de varios DSP, p. ej. COORD) ----
-// Es el mismo en Incidencias, Planificación (semana y día) y Sin asignar: filtroInc.dsp.
+// Es el mismo en Incidencias y Sin asignar: filtroInc.dsp.
 function dspsDelPerfil(){ return PERFILES.filter(p => p !== 'COORD' && perfilCfg.tecs[p].some(op => OPERARIOS.includes(op))); }
 function enDsp(op){ return !filtroInc.dsp || (perfilCfg.tecs[filtroInc.dsp] || []).includes(cleanInitials(op)); }
 function zonaEnDsp(nombre){ if (!filtroInc.dsp) return true; const z = ZONAS_BASE.find(x => x.nombre === nombre); return !!z && dspZona(z) === filtroInc.dsp; }
-// Zonas de técnicos que se ven: las del perfil, con el filtro de zona y el de DSP
-function zonasVisibles(){
-  let z = zonaSel ? ZONAS_TEC.filter(x => x.nombre === zonaSel) : ZONAS_TEC;
-  if (filtroInc.dsp){ const l = perfilCfg.tecs[filtroInc.dsp] || []; z = z.map(x => ({ ...x, ops: x.ops.filter(op => l.includes(op)) })).filter(x => x.ops.length); }
-  // De baja o de vacaciones hoy: no salen (sus incidencias se avisan en Incidencias para reasignarlas)
-  if (Object.keys(perfilCfg.nomina).length) z = z.map(x => ({ ...x, ops: x.ops.filter(op => !noDisponible(op)) })).filter(x => x.ops.length);
-  return z;
-}
 function dspChipsHtml(alCambiar){
   const l = dspsDelPerfil(); if (l.length < 2) return '';
   if (filtroInc.dsp && !l.includes(filtroInc.dsp)) filtroInc.dsp = '';
@@ -440,18 +431,21 @@ function recibirDeAtgo(e){
     if (!m.partial){ ultimaCarga = { s: m.seconds, ops: Array.isArray(m.ops) ? m.ops.length : null, at: m.at }; syncVieja = m.v === SYNC_VERSION ? false : (!m.v || cmpVer(m.v, SYNC_VERSION) < 0) ? 'atgo' : 'app'; if (perfilEsperando && (cubrePerfil(m.ops) || !m.ops)) perfilListo(); else renderSyncAviso(); }   // sin "ops" = sincronización antigua: manda su aviso de recargar
     if (!m.partial && ocupado() && (!atgoEnCola || Date.now() - atgoEnColaDesde < 4 * 60000)){ if (!atgoEnCola) atgoEnColaDesde = Date.now(); atgoEnCola = m; return; }
     atgoEnCola = null; aplicarDatosAtgo(m);
+    if (!m.partial) almAuto();   // almacén: se pide si no hay o es antiguo (almacen.js)
   }
   else if (m.type === 'atgo-editado') recibirEdicion(m);
   else if (m.type === 'atgo-alta-lista') recibirAltaLista(m);
   else if (m.type === 'atgo-alta') recibirAlta(m);
   else if (m.type === 'atgo-hilo') recibirHilos(m.hilos);
+  else if (m.type === 'atgo-almacen') recibirAlmacen(m);
+  else if (m.type === 'atgo-almacen-prog') almProgreso(m);
   else if (m.type === 'atgo-estado') recibirEstados(m.estados);
   else if (m.type === 'atgo-status') setAtgoStatus(String(m.text||''), m.error ? 'err' : m.lento ? 'off' : '');   // lento: ATGO no responde ahora (ámbar, se reintenta solo)
   else if (m.type === 'atgo-hello'){ e.source.postMessage({type:'despacho-ready'}, ATGO_ORIGIN); configurarAtgo(e.source); }
 }
 // Versión de la sincronización que espera esta app. Si la pestaña de ATGO trae otra (la cargó antes de una
 // actualización), se avisa de que hay que recargarla. Debe coincidir con SYNC_VERSION de atgo-sync.js.
-const SYNC_VERSION = '1.42.5';
+const SYNC_VERSION = '1.43.0';
 let syncVieja = false;   // 'atgo': la pestaña de ATGO es más antigua · 'app': Despacho es más antiguo · false: iguales
 function cmpVer(a, b){ const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++){ if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; }
 // Borra la copia guardada de Despacho y recarga desde el servidor (notas, perfiles y ajustes no se tocan)
@@ -777,7 +771,7 @@ function toggleGroup(op){
   if (el) el.classList.toggle('collapsed', isCol(op));
 }
 // Botones Plegar y Desplegar de la cabecera: actúan sobre las secciones de la pestaña abierta
-function vistaPlegable() { return ['dia', 'inc', 'sem'].find(t => document.getElementById({ dia: 'viewDia', inc: 'viewInc', sem: 'viewSem' }[t]).style.display !== 'none') || ''; }
+function vistaPlegable() { return ['dia', 'inc'].find(t => document.getElementById({ dia: 'viewDia', inc: 'viewInc' }[t]).style.display !== 'none') || ''; }
 function actualizarPlegar() {
   const g = document.getElementById('plegarGrupo'); if (!g) return;
   const v = vistaPlegable(); g.hidden = !v || (v === 'inc' && (vistaTabla() || !rows.length));
@@ -785,17 +779,13 @@ function actualizarPlegar() {
 function plegarVista(v) {
   const t = vistaPlegable();
   if (t === 'dia') plegarTodo(v);
-  else if (t === 'sem') semZonasTodas(v);
   else if (t === 'inc') { renderedOps.forEach(o => { collapsed[o] = v; }); render(); }
 }
-// ===== Mañana: visitas presenciales por técnico para preparar el día siguiente =====
-const CARGA_ALTA = 5, CARGA_MUY = 7;   // nº de visitas a partir del cual la barra se pone naranja / roja
+// ===== Técnicos (teléfonos, GLS) y preferencias =====
 const TEC_KEY = 'dispatcher_tecnicos_v1';
 const TEC_DEF = {
   tel: {},          // teléfono por siglas (opcional): si falta, WhatsApp abre el selector de contacto
-  modo: 'app',      // 'app' = WhatsApp de escritorio, 'web' = WhatsApp Web
-  saludo: 'Hola {nombre}, tu planificación para el {dia}:',
-  despedida: 'Total: {total}. Cualquier cosa me dices. ¡Gracias!'
+  modo: 'app'       // 'app' = WhatsApp de escritorio, 'web' = WhatsApp Web
 };
 // Datos de los técnicos (teléfonos, GLS) y preferencias (mensajes, tema, horas, plantillas…) se guardan aparte:
 // un error o una copia restaurada en uno no afecta al otro. Antes todo iba en TEC_KEY: se lee y se separa solo.
@@ -832,15 +822,14 @@ function festivosNacionales(y){
     f(10, 12, 'Fiesta Nacional'), f(11, 1, 'Todos los Santos'), f(12, 6, 'Constitución'), f(12, 8, 'Inmaculada'), f(12, 25, 'Navidad')];
 }
 // Nombre del festivo de ese día (para una zona concreta, o solo los de todas las zonas si no se indica), o ''
-function festivo(d, zona){
+// Festivos nacionales y los tuyos (⚙ › Festivos). Los antiguos «solo de una zona» ya no cuentan.
+function festivo(d){
   const iso = isoHoy(d), nac = festivosNacionales(d.getFullYear()).find(x => x[0] === iso);
   if (nac) return nac[1];
-  const loc = ((typeof tecCfg !== 'undefined' && tecCfg.festivos) || []).find(x => x.f === iso && (!x.z || x.z === zona));
-  return loc ? (loc.n || 'Festivo') + (loc.z ? ' (' + loc.z + ')' : '') : '';
+  const loc = ((typeof tecCfg !== 'undefined' && tecCfg.festivos) || []).find(x => x.f === iso && !x.z);
+  return loc ? loc.n || 'Festivo' : '';
 }
 function nextWorkday(from){ const d = new Date(from || Date.now()); d.setHours(12,0,0,0); do { d.setDate(d.getDate()+1); } while (d.getDay()===0 || d.getDay()===6 || festivo(d)); return d; }
-let manDate = nextWorkday();
-let manPhones = false;
 function diaLargo(d){ return DIAS[d.getDay()] + ' ' + ddmmyyyy(d).slice(0,5); }
 function esPresencial(r){ return norm(r.estado).includes('presencial'); }
 function visitasDe(d){ const f = ddmmyyyy(d); return rows.filter(r => esPresencial(r) && r.fVisita === f); }
@@ -849,123 +838,6 @@ function nombrePila(r){
   const n = String(r && r.desOperario || '').split(',')[1];
   const first = n ? n.trim().split(/\s+/)[0] : '';
   return first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : (r ? r.operario : '');
-}
-
-function moveDay(delta){
-  const d = new Date(manDate); d.setDate(d.getDate() + delta); manDate = d; renderManana();
-}
-function setDay(which){ manDate = which === 'hoy' ? (() => { const d = new Date(); d.setHours(12,0,0,0); return d; })() : nextWorkday(); renderManana(); }
-
-function renderManana(){
-  const root = document.getElementById('viewMan');
-  if (!root.dataset.shell){
-    root.dataset.shell = '1';
-    root.innerHTML = `<div style="display:grid;gap:10px">
-      <div class="toprow">
-        <div class="daynav">
-          <button class="btn sm ghost" onclick="showTab('sem')" title="Volver a la semana">← Semana</button>
-          <button class="iconbtn" onclick="moveDay(-1)" title="Día anterior" aria-label="Día anterior">◀</button>
-          <span class="day" id="manDay"></span>
-          <button class="iconbtn" onclick="moveDay(1)" title="Día siguiente" aria-label="Día siguiente">▶</button>
-          <button class="btn sm" onclick="setDay('man')">Próximo laborable</button>
-          <button class="btn sm" onclick="setDay('hoy')">Hoy</button>
-        </div>
-        <div class="acts">
-          <button class="btn sm wa" onclick="enviarTodasRutas()" title="Abre WhatsApp técnico a técnico con su ruta (solo los que aún no la tienen)">Enviar todas las rutas</button>
-          <button class="btn sm" onclick="copyResumenDia()" title="Copia la carga de todos los técnicos visibles">Copiar resumen</button>
-          <button class="btn sm" onclick="abrirMapa(manDate)" title="Visitas del día en el mapa, en orden de ruta">Mapa</button>
-          <button class="btn sm" onclick="toggleCorreos()" title="Correos de confirmación de las visitas del día en Outlook">Correos del día</button>
-          <button class="btn sm" id="phonesBtn" onclick="togglePhones()">Técnicos y mensaje</button>
-        </div>
-      </div>
-      <div id="phonesPanel" class="mpanel" style="display:none"></div>
-      <div id="mailPanel" class="mpanel" style="display:none"></div>
-      <div id="manBody" style="display:grid;gap:10px"></div>
-    </div>`;
-  }
-  document.getElementById('manDay').textContent = diaLargo(manDate).replace(/^./, c => c.toUpperCase()) + '/' + manDate.getFullYear() + (festivo(manDate) ? ' · festivo: ' + festivo(manDate) : '');
-  const body = document.getElementById('manBody');
-  if (!rows.length){
-    body.innerHTML = '<div class="empty"><h2>Sin incidencias cargadas</h2><div>Abre ATGO (Ajustes › General › Abrir ATGO) y deja su pestaña abierta, o importa un Excel desde Ajustes › General.</div></div>';
-    return;
-  }
-  if (zonaSel && !ZONAS_TEC.some(z => z.nombre === zonaSel)) zonaSel = null;   // la zona Dispatcher no aplica aquí
-  const todas = visitasDe(manDate);
-  const esDisp = r => !TECNICOS.includes(cleanInitials(r.operario));
-  const disp = todas.filter(esDisp);
-  const vis = todas.filter(r => !esDisp(r) && enZona(r) && enDsp(r.operario));
-  const zonas = zonasVisibles();
-  // Todos los técnicos de las zonas visibles, también los que no tienen visitas (para ver huecos).
-  const byOp = {}; vis.forEach(r => { (byOp[r.operario] = byOp[r.operario] || []).push(r); });
-  const opsZona = zonas.flatMap(z => z.ops);
-  const conVis = opsZona.filter(op => byOp[op]).length;
-  const max = Math.max(CARGA_MUY, ...Object.values(byOp).map(l => l.length));
-
-  body.innerHTML = `
-    <div class="kpis">
-      <div class="kpi"><b>${vis.length}</b>visitas presenciales</div>
-      <div class="kpi"><b>${conVis}</b>técnicos con visitas</div>
-      <div class="kpi"><b>${opsZona.length - conVis}</b>técnicos libres</div>
-      <div class="kpi"><b>${conVis ? (vis.length / conVis).toFixed(1) : '0'}</b>media por técnico</div>
-    </div>
-    <div id="manChips"></div>
-    ${disp.length ? `<div class="zhead" style="color:var(--marca)">DISPATCHER <span>${disp.length} visita${disp.length===1?' presencial':'s presenciales'} a tu nombre: asígnala${disp.length===1?'':'s'} a un técnico</span></div>
-      <div class="tgrid">${[...new Set(disp.map(r => r.operario))].map(op => tecCard(op, disp.filter(r => r.operario === op), max, true)).join('')}</div>` : ''}
-    ${zonas.map(z => {
-      const nz = z.ops.reduce((s, op) => s + (byOp[op] ? byOp[op].length : 0), 0);
-      return `<div class="zhead">${esc(z.nombre)} <span>${nz} visita${nz===1?'':'s'}</span></div>
-      <div class="tgrid">${z.ops.slice().sort((a,b) => (byOp[b]||[]).length - (byOp[a]||[]).length || opIndex(a) - opIndex(b)).map(op => tecCard(op, byOp[op] || [], max)).join('')}</div>`;
-    }).join('')}`;
-  const chipsHost = document.getElementById('manChips');
-  if (dspsDelPerfil().length > 1){ const d = document.createElement('div'); d.innerHTML = dspChipsHtml('renderManana()'); chipsHost.appendChild(d.firstChild); }
-  chipsHost.appendChild(zoneChips(() => renderManana(), Object.fromEntries(ZONAS_TEC.map(z => [z.nombre, todas.filter(r => zonaDe(r.operario) === z.nombre).length || '0'])), ZONAS_TEC.filter(z => z.ops.some(op => enDsp(op)))));
-  renderCorreos();
-}
-
-function tecCard(op, items, max, sinEnvio){
-  const n = items.length;
-  const cls = n >= CARGA_MUY ? 'muy' : n >= CARGA_ALTA ? 'alta' : '';
-  const tel = tecCfg.tel[op];
-  return `<div class="tcard${n ? '' : ' empty0'}">
-    <div class="thead">
-      <span class="op">${esc(op)}</span>
-      <span class="nm">${esc(items[0] && items[0].desOperario || '')}</span>
-      <span class="count" style="color:var(--teal);font-weight:600;font-size:12px">${n ? n + ' visita' + (n===1?'':'s') : 'Libre'}</span>
-    </div>
-    ${n ? `<div class="tc-extra">${cargaHtml(op, ddmmyyyy(manDate))}${conflictos(ddmmyyyy(manDate)).filter(c => c.op === op).map(c => `<span class="tc-conf" title="${esc(c.texto)}">${ico('alerta')} ${esc(c.texto)}</span>`).join('')}</div>` : ''}
-    ${n && !sinEnvio ? envioBadge(op) : ''}
-    <div class="load"><i class="${cls}" style="width:${Math.round(n / max * 100)}%"></i></div>
-    ${sortByHora(items).map(r => `<div class="vis" data-key="${esc(tkey(r))}">
-      <span class="h">${esc(r.desdeHora || '--:--')}${r.hastaHora ? '–' + esc(r.hastaHora) : ''}</span>
-      <span class="t">${numHtml(r).replace('class="num mono"', 'class="num mono" style="color:var(--marca);font-weight:600;text-decoration:none"')}${segBadges(r)}${cadBadge(r)}${tcBadge(r)} · ${esc(r.descSede || '—')}</span>
-      <span class="d">${esc(r.domicilio || '—')}</span>
-      <span class="d">${esc([r.tipo, r.referencia && 'Ref ' + r.referencia, r.descCliente].filter(Boolean).join(' · '))}</span>
-      ${r.fVisita ? `<span class="d"><button class="vis-conf" onclick="event.stopPropagation();abrirConfirma('${jsq(tkey(r))}')">Confirmar a la tienda</button></span>` : ''}
-    </div>`).join('')}
-    ${n && !sinEnvio ? `<div class="acts" style="padding:8px 10px;border-top:1px solid var(--line)">
-      <button class="btn wa" onclick="sendWhatsApp('${jsq(op)}')" title="${tel ? 'Enviar a ' + esc(tel) : 'Sin teléfono: WhatsApp te pedirá elegir el contacto ' + esc(op)}">WhatsApp${tel ? '' : ' · elegir contacto'}</button>
-      <button class="btn sm" onclick="abrirRuta('${jsq(op)}')" title="GLS 9:00-10:00, citas con hora en su orden, sin hora a mediodía">Ruta</button>
-      <button class="btn sm" onclick="copyText(mensajeTecnico('${jsq(op)}'))">Copiar</button>
-      <button class="btn sm ghost" onclick="toggleEnviado('${jsq(op)}')" title="Si la enviaste por otro medio">${estadoEnvio(op, ddmmyyyy(manDate)) ? 'Desmarcar' : 'Marcar enviada'}</button>
-    </div>` : ''}
-  </div>`;
-}
-
-function mensajeTecnico(op){
-  const items = sortByHora(visitasDe(manDate).filter(r => r.operario === op));
-  const dia = diaLargo(manDate);
-  const vars = { nombre: nombrePila(items[0]) || op, dia, total: items.length + ' visita' + (items.length===1?'':'s'), tecnico: op };
-  const fillV = s => String(s || '').replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : m);
-  const lines = items.map((r, i) => {
-    const hora = (r.desdeHora || 'Sin hora') + (r.hastaHora ? '–' + r.hastaHora : '');
-    return [
-      `*${i+1}) ${hora}* · Nº ${r.num}`,
-      r.descSede, r.domicilio,
-      [r.tipo, r.referencia && 'Ref: ' + r.referencia].filter(Boolean).join(' · ')
-    ].filter(Boolean).join('\n');
-  });
-  const ruta = tecCfg.rutaEnWa !== false ? urlRuta(op, ddmmyyyy(manDate)) : '';
-  return [fillV(tecCfg.saludo), '', lines.join('\n\n'), ruta ? '\nRuta en Google Maps (recogida en GLS de 9:00 a 10:00):\n' + ruta : '', '', fillV(tecCfg.despedida)].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function telWa(t){
@@ -982,11 +854,6 @@ function abrirWa(op, msg){
   if (tecCfg.modo === 'web') window.open(url, 'whatsapp-web');
   else { const a = document.createElement('a'); a.href = url; a.click(); }
   toast(tel ? `Abriendo WhatsApp con ${op}…` : `Elige el contacto «${op}» en WhatsApp (el mensaje también está copiado)`);
-}
-function sendWhatsApp(op){
-  abrirWa(op, mensajeTecnico(op));
-  registrarEnvio(op);   // si su ruta cambia después en ATGO, Despacho avisa (dia.js)
-  renderManana(); updateDiaBadge();
 }
 // ---- Plantillas de WhatsApp por tipo (desde la ficha) ----
 const WA_PLANT_DEF = {
@@ -1007,57 +874,6 @@ function waFichaHtml(r){
     <div class="dw-quick">${Object.keys(WA_PLANT_DEF).map(t => `<button class="chip sm" onclick="abrirWa('${jsq(op)}', waTexto('${t}', ticketDe(fichaKey)))" title="${esc(waTexto(t, r))}">${esc(WA_PLANT_LAB[t])}</button>`).join('')}</div>
     <div class="dw-empty">Los textos se cambian en Ajustes › WhatsApp.</div></div>`;
 }
-// ---- Enviar las rutas de todos, uno tras otro (WhatsApp solo deja abrir una conversación cada vez) ----
-let rutasCola = null;
-function enviarTodasRutas(){
-  const f = ddmmyyyy(manDate);
-  const ops = ZONAS_TEC.filter(z => !zonaSel || z.nombre === zonaSel).flatMap(z => z.ops).filter(op => visitasDe(manDate).some(r => r.operario === op) && !estadoEnvio(op, f));
-  if (!ops.length){ toast('No quedan rutas por enviar para ese día'); return; }
-  rutasCola = { ops, i: 0 };
-  colaRutasHtml();
-}
-function colaRutasHtml(){
-  let bar = document.getElementById('rutasBar');
-  if (!bar){ bar = document.createElement('div'); bar.id = 'rutasBar'; bar.className = 'undo-bar'; document.body.appendChild(bar); }
-  if (!rutasCola || rutasCola.i >= rutasCola.ops.length){ bar.hidden = true; if (rutasCola) toast('Rutas enviadas'); rutasCola = null; return; }
-  const op = rutasCola.ops[rutasCola.i];
-  bar.hidden = false;
-  bar.innerHTML = `<span>Rutas ${rutasCola.i + 1}/${rutasCola.ops.length}: <b>${esc(op)}</b></span><button class="btn sm wa" onclick="sendWhatsApp('${jsq(op)}');rutasCola.i++;colaRutasHtml()">Abrir WhatsApp</button><button class="btn sm ghost" onclick="rutasCola.i++;colaRutasHtml()">Saltar</button><button class="iconbtn sm" onclick="rutasCola=null;colaRutasHtml()" aria-label="Terminar">✕</button>`;
-}
-
-function copyResumenDia(){
-  const vis = visitasDe(manDate).filter(r => TECNICOS.includes(cleanInitials(r.operario)) && enZona(r) && enDsp(r.operario));
-  const zonas = zonasVisibles();
-  const out = [`Carga presencial · ${diaLargo(manDate)}${zonaSel ? ' · ' + zonaSel : ''}`, ''];
-  zonas.forEach(z => {
-    const ls = z.ops.map(op => { const n = vis.filter(r => r.operario === op).length; return `  ${op}: ${n ? n + ' visita' + (n===1?'':'s') : 'libre'}`; });
-    out.push(z.nombre, ...ls, '');
-  });
-  out.push(`Total: ${vis.length} visitas`);
-  copyText(out.join('\n'));
-}
-
-function togglePhones(){
-  manPhones = !manPhones;
-  const p = document.getElementById('phonesPanel');
-  p.style.display = manPhones ? '' : 'none';
-  if (!manPhones) return;
-  p.innerHTML = `<div class="mhead"><span>Técnicos: teléfono y recogida en GLS <em>opcional</em></span><button class="btn sm" onclick="togglePhones()">Cerrar</button></div>
-  <div class="mbody">
-    <div class="hint">Con teléfono, WhatsApp abre directamente el chat del técnico. Sin teléfono, abre el selector y eliges el contacto (búscalo por sus siglas). Se guarda solo en este equipo y se incluye en "Exportar copia".</div>
-    <div class="phones">${TECNICOS.map(op => `<label><b>${esc(op)}</b><input inputmode="tel" placeholder="600 000 000" value="${esc(tecCfg.tel[op] || '')}" oninput="tecCfg.tel['${jsq(op)}']=this.value.trim();saveTec()" onchange="renderManana()"><input placeholder="${esc(GLS_ZONA[zonaDe(op)] || 'GLS')}" title="Dónde recoge el material (por defecto, GLS de su zona). Puede ser una dirección." value="${esc((tecCfg.gls || {})[op] || '')}" oninput="tecCfg.gls={...(tecCfg.gls||{}),['${jsq(op)}']:this.value.trim()};saveTec()"></label>`).join('')}</div>
-    <div class="cfg-ck" style="font-size:12px">
-      <label><input type="checkbox" ${tecCfg.rutaGls !== false ? 'checked' : ''} onchange="tecCfg.rutaGls=this.checked;saveTec()"> Incluir la recogida en GLS (9:00-10:00) en la ruta</label>
-      <label><input type="checkbox" ${tecCfg.rutaEnWa !== false ? 'checked' : ''} onchange="tecCfg.rutaEnWa=this.checked;saveTec()"> Añadir el enlace de la ruta en Google Maps al WhatsApp</label>
-    </div>
-    <div class="fgrid">
-      <label class="fl">Abrir en<select onchange="tecCfg.modo=this.value;saveTec()"><option value="app"${tecCfg.modo==='app'?' selected':''}>WhatsApp de escritorio</option><option value="web"${tecCfg.modo==='web'?' selected':''}>WhatsApp Web</option></select></label>
-    </div>
-    <label class="fl">Saludo (campos: {nombre}, {dia}, {tecnico})<input value="${esc(tecCfg.saludo)}" oninput="tecCfg.saludo=this.value;saveTec()"></label>
-    <label class="fl">Despedida (campos: {total}, {nombre})<input value="${esc(tecCfg.despedida)}" oninput="tecCfg.despedida=this.value;saveTec()"></label>
-  </div>`;
-}
-
 // ===== Utilidades comunes (Mi día, notas, avisos y búsqueda están en dia.js) =====
 
 // Pide al navegador que no borre los datos guardados (notas, rutina…) aunque falte espacio.
@@ -1074,16 +890,15 @@ function copyText(s){
 function showTab(t){
   if (t === 'ctl' && !esCoord()) t = 'dia';
   if ((t === 'dia' || t === 'sin') && esCoord()) t = 'ctl';
-  for (const [k, v, tab] of [['ctl','viewCtl','tabCtl'], ['dia','viewDia','tabDia'], ['sin','viewSin','tabSin'], ['inc','viewInc','tabInc'], ['sem','viewSem','tabSem'], ['man','viewMan','tabSem']]){
+  for (const [k, v, tab] of [['ctl','viewCtl','tabCtl'], ['dia','viewDia','tabDia'], ['sin','viewSin','tabSin'], ['inc','viewInc','tabInc'], ['alm','viewAlm','tabAlm']]){
     document.getElementById(v).style.display = t===k ? '' : 'none';
-    if (k !== 'man'){ const on = t===k || (t==='man' && k==='sem'), b = document.getElementById(tab); b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }   // el detalle del día va dentro de Planificación
+    const on = t===k, b = document.getElementById(tab); b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   if (location.hash !== '#'+t) history.replaceState(null, '', '#'+t);
   if (t==='ctl') renderControl();
   if (t==='dia') renderDia(true);
-  if (t==='man') renderManana();
   if (t==='sin') renderSin();
-  if (t==='sem') renderSemana();
+  if (t==='alm') renderAlmacen();
   if (t==='inc' && rows.length){ renderFilters(); render(); }
   actualizarPlegar();
   window.scrollTo(0, 0);
@@ -1168,7 +983,7 @@ async function actualizarAhora(){
 }
 
 // COORD: pestañas CONTROL · INCIDENCIAS · PLANIFICACIÓN (Control resume Mi día y Sin asignar)
-if (esCoord()){ document.getElementById('tabCtl').hidden = false; document.getElementById('tabDia').hidden = true; document.getElementById('tabSin').hidden = true; document.getElementById('tabInc').title = 'Incidencias (2)'; document.getElementById('tabSem').title = 'Planificación (3)'; }
-showTab(['#inc','#man','#sin','#sem','#ctl'].includes(location.hash) ? location.hash.slice(1) : esCoord() ? 'ctl' : 'dia');
+if (esCoord()){ document.getElementById('tabCtl').hidden = false; document.getElementById('tabDia').hidden = true; document.getElementById('tabSin').hidden = true; document.getElementById('tabInc').title = 'Incidencias (2)'; document.getElementById('tabAlm').title = 'Almacén (3)'; }
+showTab(['#inc','#sin','#alm','#ctl'].includes(location.hash) ? location.hash.slice(1) : esCoord() ? 'ctl' : 'dia');
 updateDiaBadge();
 odIniciar();   // copia automática en OneDrive (herramientas.js)

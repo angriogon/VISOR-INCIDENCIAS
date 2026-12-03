@@ -16,10 +16,7 @@ window.addEventListener('unhandledrejection', e => diagLog('Promesa: ' + (e.reas
 
 const FUERA_MS = 3 * 86400000;   // un ticket que vuelve antes de esto no sale como «Nuevo»
 const SNAP_KEY = 'dispatcher_snap_v1', EVT_KEY = 'dispatcher_eventos_v1', NOTAS_KEY = 'dispatcher_notas_v1';
-const ENV_KEY = 'dispatcher_envios_v1', AVI_KEY = 'dispatcher_avisos_v1';
-const PARADO_SIN_CAMBIOS = 3;   // días sin cambios para considerar un ticket parado
-const PARADO_ANTIGUEDAD = 15;   // días desde el registro para considerarlo parado
-const ESTADOS_ESPERA = ['EN FABRICANTE', 'MATERIAL PTE. FABRICANTE', 'PTE. MOVER MATERIAL', 'ESCALADO TIER1', 'FUERA DE MANTENIMIENTO'];
+const AVI_KEY = 'dispatcher_avisos_v1';
 
 function lsGet(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
 // Valores de texto sueltos (no JSON) y borrado
@@ -46,24 +43,23 @@ function lsSet(k, v) {
 let segSnap = lsGet(SNAP_KEY, { start: 0, items: {} });
 let eventos = lsGet(EVT_KEY, []);
 let notas = lsGet(NOTAS_KEY, {});
-let envios = lsGet(ENV_KEY, {});
 let avisos = { on: false, miNombre: true, escalado: true, ruta: true, nuevos: false, material: true, sla: true, ...lsGet(AVI_KEY, {}) };
 let novFiltro = 'nv';
 
 // Iconos de línea (mismo trazo que los de la cabecera). En textos planos (toast, title, WhatsApp) no se usan.
 const ICONOS = {
-  casa: 'M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6', bandeja: 'M3 13h5l2 3h4l2-3h5M5.5 5h13L21 13v6H3v-6z', lista: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  caja: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8', casa: 'M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6', bandeja: 'M3 13h5l2 3h4l2-3h5M5.5 5h13L21 13v6H3v-6z', lista: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   alerta: 'M12 3 2 20h20L12 3zM12 10v4M12 17.5v.01', pin: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21zM12 11.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   ausente: 'M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2 2 0 0 0 4 0', repetir: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   accesible: 'M12 5.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM5 8l7 1.500L19 8M12 9.500V14l-3 7M12 14l3 7', equipo: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.200a4 4 0 0 1 0 7.600M19 14.300a6 6 0 0 1 3 5.200V21',
   telefono: 'M22 16.900v3a2 2 0 0 1-2.200 2A19.800 19.800 0 0 1 2.100 4.200 2 2 0 0 1 4.100 2h3a2 2 0 0 1 2 1.700l.5 3a2 2 0 0 1-.6 1.800L7.700 9.800a16 16 0 0 0 6.500 6.500l1.300-1.300a2 2 0 0 1 1.800-.6l3 .5a2 2 0 0 1 1.700 2z',
   correo: 'M3 5h18v14H3zM3 6l9 7 9-7', reloj: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', ok: 'M4 12.500 9.500 18 20 6.500', mas: 'M5 12h.01M12 12h.01M19 12h.01',
   rayo: 'M13 2 4 14h7l-1 8 9-12h-7z', sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
-  calendario: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', historial: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2', reparto: 'M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3',
+  calendario: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', historial: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2',
   enlace: 'M10 13a5 5 0 0 0 7.500.500l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.500l-3 3a5 5 0 0 0 7 7l1.700-1.700', servidor: 'M3 4h18v7H3zM3 13h18v7H3zM7 7.500h.010M7 16.500h.010', fijar: 'M13 17l5-5-5-5M6 17l5-5-5-5', buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', abajo: 'M6 9l6 6 6-6', arriba: 'M6 15l6-6 6 6', candado: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', plegar: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   campana: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.900 1.900 0 0 0 3.400 0', paleta: 'M12 22a10 10 0 1 1 10-10c0 2.500-2 3.500-4 3.500h-2a2 2 0 0 0-1.500 3.300A1.700 1.700 0 0 1 12 22zM7.500 10.500h.010M12 7.500h.010M16.500 10.500h.010',
   mensaje: 'M21 12a8 8 0 0 1-11.600 7.100L3 21l1.900-6.400A8 8 0 1 1 21 12z', datos: 'M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3',
-  copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', grafico: 'M4 20V10M10 20V4M16 20v-7M22 20H2'
+  grafico: 'M4 20V10M10 20V4M16 20v-7M22 20H2'
 };
 function ico(n) { return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONOS[n]}"/></svg>`; }
 
@@ -128,7 +124,6 @@ function trackChanges(list) {
     delete segSnap.items[k];
   });
   Object.entries(segSnap.fuera || {}).forEach(([k, o]) => { if (now - o.ts > FUERA_MS) delete segSnap.fuera[k]; });
-  revisarRutasEnviadas(nuevos, now);
   registrarCambiosExtra(nuevos);   // historial de cerradas (herramientas.js)
   // El estado final de los que salen de la lista se consulta en hilosTrasCarga (estadosPendientes)
   lsSet(SNAP_KEY, segSnap);
@@ -146,13 +141,12 @@ function evTexto(e) {
     case 'tecnico': return 'Reasignado ' + e.de + ' → ' + e.a;
     case 'visita': return 'Visita ' + e.de + ' → ' + e.a;
     case 'salio': return e.final ? e.de + ' → ' + e.final + (e.finalOp && e.finalOp !== cleanInitials(e.op) ? ' (ahora de ' + e.finalOp + ')' : '') : 'Salió de la lista (estaba en ' + e.de + ')';
-    case 'ruta': return 'Su ruta del ' + e.a + ' cambió después de enviarla';
     case 'comentario': return 'Comentario de ' + (e.autor || e.op) + ': «' + e.a + '»';
   }
   return e.tipo;
 }
 function evImportante(e) {
-  return e.tipo === 'comentario' || (e.tipo === 'nuevo' && esMio(e.op)) || (e.tipo === 'tecnico' && esMio(e.a)) || norm(e.a) === norm('ESCALADO TIER1') || e.tipo === 'ruta';
+  return e.tipo === 'comentario' || (e.tipo === 'nuevo' && esMio(e.op)) || (e.tipo === 'tecnico' && esMio(e.a)) || norm(e.a) === norm('ESCALADO TIER1');
 }
 // Novedades del dispatcher seleccionado: el ticket es (o era, o pasa a ser) de un técnico de su perfil, o es una
 // Sin asignar de sus zonas. Los comentarios cuentan por el técnico del ticket, no por quien comenta. COORD lo ve todo.
@@ -186,7 +180,7 @@ async function notificar(list) {
   const rel = eventosPerfil(list).filter(e =>
     (avisos.miNombre && ((e.tipo === 'nuevo' && esMio(e.op)) || (e.tipo === 'tecnico' && esMio(e.a)))) ||
     (avisos.escalado && norm(e.a) === norm('ESCALADO TIER1')) ||
-    (avisos.ruta && (e.tipo === 'ruta' || ((e.f === M || e.deF === M) && e.tipo !== 'nuevo'))) ||
+    (avisos.ruta && (e.f === M || e.deF === M) && e.tipo !== 'nuevo') ||
     (avisos.nuevos && e.tipo === 'nuevo') ||
     (avisos.material && esAvisoMaterial(e)));
   if (!rel.length) return;
@@ -209,66 +203,6 @@ async function activarAvisos() {
 async function notificarPrueba() {
   const opts = { body: 'Así te avisará Despacho de lo importante.', tag: 'despacho-prueba', icon: 'icon-192.png' };
   try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.showNotification('Despacho', opts); else new Notification('Despacho', opts); } catch (e) { diagLog('Aviso de Windows: ' + e.message); }
-}
-
-// ===== 11. Rutas enviadas por WhatsApp y cambios posteriores =====
-function firmaRuta(op, f) {
-  return hash(rows.filter(r => esPresencial(r) && r.fVisita === f && r.operario === op)
-    .map(r => [r.num, r.desdeHora, r.hastaHora, r.descSede].join('|')).sort().join('#'));
-}
-function registrarEnvio(op, f) {
-  f = f || ddmmyyyy(manDate);
-  envios[f] = envios[f] || {};
-  envios[f][op] = { ts: Date.now(), firma: firmaRuta(op, f) };
-  // Se guardan solo los últimos 7 días
-  Object.keys(envios).forEach(k => { const d = parseEs(k); if (d && dias(d) > 7) delete envios[k]; });
-  lsSet(ENV_KEY, envios);
-}
-function toggleEnviado(op) {
-  const f = ddmmyyyy(manDate);
-  if (envios[f] && envios[f][op]) { delete envios[f][op]; lsSet(ENV_KEY, envios); }
-  else registrarEnvio(op, f);
-  renderManana(); updateDiaBadge();
-}
-function estadoEnvio(op, f) {
-  const e = envios[f] && envios[f][op];
-  if (!e) return null;
-  return { ts: e.ts, cambiada: e.firma !== firmaRuta(op, f) };
-}
-function envioBadge(op) {
-  const s = estadoEnvio(op, ddmmyyyy(manDate));
-  if (!s) return '';
-  return s.cambiada ? `<span class="env warn" title="La ruta cambió en ATGO después de enviarla">${ico('alerta')} cambió tras enviar</span>` : `<span class="env ok">✓ enviada ${hhmm(s.ts)}</span>`;
-}
-function revisarRutasEnviadas(out, now) {
-  const f = ddmmyyyy(nextWorkday());
-  const env = envios[f]; if (!env) return;
-  Object.entries(env).forEach(([op, e]) => {
-    const fNow = firmaRuta(op, f);
-    if (fNow !== e.firma && e.avisada !== fNow) {
-      e.avisada = fNow;
-      out.push({ id: hash('ruta' + op + now), ts: now, key: 'ruta:' + op, num: '', tipo: 'ruta', de: '', a: diaLargo(parseEs(f)), op, sede: '', cli: '', f, visto: false });
-    }
-  });
-  lsSet(ENV_KEY, envios);
-}
-
-// ===== 3 y 4. Sin planificar y parados =====
-function sinPlanificar() {
-  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  const pres = rows.filter(r => esPresencial(r));
-  const sinFecha = pres.filter(r => !r.fVisita).sort((a, b) => (registro(a) || 0) - (registro(b) || 0));
-  const vencidas = pres.filter(r => { const d = parseEs(r.fVisita); return d && d < hoy; }).sort((a, b) => parseEs(a.fVisita) - parseEs(b.fVisita));
-  const sinHora = pres.filter(r => { const d = parseEs(r.fVisita); return d && d >= hoy && !r.desdeHora; });
-  return { sinFecha, vencidas, sinHora };
-}
-function parados() {
-  const esp = ESTADOS_ESPERA.map(norm);
-  return rows.filter(r => esp.includes(norm(r.estado))).map(r => {
-    const s = segSnap.items[tkey(r)];
-    return { r, abierta: dias(registro(r)), sin: s ? dias(s.last) : null };
-  }).filter(x => (x.abierta != null && x.abierta >= PARADO_ANTIGUEDAD) || (x.sin != null && x.sin >= PARADO_SIN_CAMBIOS))
-    .sort((a, b) => (b.sin || 0) - (a.sin || 0) || (b.abierta || 0) - (a.abierta || 0));
 }
 
 // ===== 5. Notas y seguimientos =====
@@ -532,7 +466,7 @@ function renderFicha() {
     cuerpo = `<div class="dw-cols"><div class="dw-col">
         <dl class="dw-data">${campos.map(([k, v]) => `${k ? `<dt>${esc(k)}</dt>` : ''}<dd${k ? '' : ' class="full"'}>${esc(v)}</dd>`).join('')}</dl>
         ${contactoHtml(r)}${(() => { const n = sedeOtras(key, r || cz).length; return n ? `<button class="dw-more" onclick="fichaIr('his')">Esta sede tiene ${plural(n, 'incidencia')} más (abiertas o cerradas en 15 días) →</button>` : ''; })()}
-        ${materialHtml(key, r)}
+        ${materialHtml(key, r)}${almFichaHtml(key, r)}
         ${caducidadFichaHtml(key, r)}
       </div><div class="dw-col">${hiloHtml(key)}${notaHtml}</div></div>`;
   }
@@ -599,13 +533,10 @@ let palSel = 0, palItems = [];
 const PAL_ACCIONES = [
   { t: 'Ir a Mi día', k: 'inicio hoy', run: () => showTab('dia') },
   { t: 'Ir a Incidencias', k: 'lista', run: () => showTab('inc') },
-  { t: 'Ir a Planificación', k: 'semana manana rutas whatsapp', run: () => showTab('sem') },
-  { t: 'Ver el próximo laborable (rutas y WhatsApp)', k: 'manana dia rutas', run: () => { setDay('man'); showTab('man'); } },
-  { t: 'Enviar todas las rutas por WhatsApp', k: 'whatsapp tecnicos manana', run: () => { showTab('man'); enviarTodasRutas(); } },
-  { t: 'Exportar incidencias a Excel', k: 'xlsx descargar', run: () => exportarExcel('inc') },
+  { t: 'Ir a Almacén', k: 'stock material articulos tecnicos', run: () => showTab('alm') },
+  { t: 'Exportar incidencias a Excel', k: 'xlsx descargar', run: () => exportarExcel() },
   { t: 'Atajos de teclado', k: 'teclas ayuda', run: () => abrirAtajos() },
   { t: 'Novedades de la versión', k: 'version cambios', run: () => abrirNovedades() },
-  { t: 'Copiar resumen del día', k: 'informe responsable', run: () => copiarResumenJornada() },
   { t: 'Mis cambios en ATGO de hoy', k: 'ediciones historial comentarios asignaciones', run: () => abrirMisCambios('hoy') },
   { t: 'Visitas de hoy sin cerrar', k: 'cierre finalizar pendientes', run: () => abrirSinCerrar() },
   { t: 'Informe semanal', k: 'semana responsable cumplimiento', run: () => abrirInforme() },
@@ -639,32 +570,6 @@ function palRun(i) {
 }
 
 
-// ===== 14. Resumen del día =====
-function copiarResumenJornada() {
-  const ahora = new Date(), hoy = isoHoy();
-  const cnt = (list, f) => { const c = {}; list.forEach(x => { const k = f(x); c[k] = (c[k] || 0) + 1; }); return c; };
-  const fmt = c => Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
-  const evHoy = eventosPerfil().filter(e => isoHoy(new Date(e.ts)) === hoy);
-  const M = nextWorkday(), fM = ddmmyyyy(M);
-  const visM = rows.filter(r => esPresencial(r) && r.fVisita === fM && TECNICOS.includes(cleanInitials(r.operario)));
-  const opsM = new Set(visM.map(r => r.operario));
-  const sp = sinPlanificar();
-  const tec = rows.filter(r => TECNICOS.includes(cleanInitials(r.operario)));
-  const out = [
-    `Resumen Despacho · ${DIAS[ahora.getDay()]} ${ddmmyyyy(ahora)} ${hhmm(ahora)}`,
-    '',
-    `Abiertas: ${tec.length} (${fmt(cnt(tec, r => r.estado))})`,
-    `Por zona: ${fmt(cnt(tec, r => zonaDe(r.operario)))}`,
-    `Hoy: ${plural(evHoy.filter(e => e.tipo === 'nuevo').length, 'nueva')} · ${evHoy.filter(e => e.tipo === 'salio').length} salieron de la lista · ${plural(evHoy.filter(e => e.tipo === 'estado').length, 'cambio')} de estado`,
-    `${diaLargo(M).replace(/^./, c => c.toUpperCase())}: ${plural(visM.length, 'visita')} presenciales · ${plural(opsM.size, 'técnico')} · ${TECNICOS.length - opsM.size} libres`,
-    `Sin planificar: ${sp.sinFecha.length} sin fecha · ${sp.vencidas.length} con la visita vencida`,
-    `Parados: ${parados().length}`
-  ];
-  const mio = rows.filter(r => esMio(r.operario)).length;
-  if (mio) out.push(`A mi nombre (por asignar): ${mio}`);
-  copyText(out.join('\n'));
-}
-
 // ===== 10. Pantalla Mi día =====
 function updateDiaBadge() {
   const b = document.getElementById('diaBadge'); if (!b) return;
@@ -681,8 +586,7 @@ function refreshVisible() {
   const vis = id => document.getElementById(id).style.display !== 'none', y = window.scrollY;
   if (vis('viewDia')) renderDia();
   if (vis('viewInc') && rows.length) render();
-  if (vis('viewMan')) renderManana();
-  if (vis('viewSem')) renderSemana();
+  if (vis('viewAlm')) renderAlmacen();
   if (vis('viewSin')) renderSin();
   if (vis('viewCtl')) renderControl();
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
@@ -702,16 +606,13 @@ function tareaHtml(x) {
 function herramientasDia() {
   if (typeof revisionPendientes !== 'function') return [];   // ajustes.js aún no ha cargado (primer pintado)
   const qh = queHacerLista().filter(x => !riesgoVisto(x)), qhU = qh.filter(x => x.peso >= 85).length, rev = revisionPendientes().length;
-  const man = mananaComprobaciones().lista.filter(x => x.n).length, c = misCambios('hoy'), mal = c.filter(e => !e.ok).length;
+  const man = mananaComprobaciones().lista.filter(x => x.n).length;
   const sc = horaPasada(horaCierre()) && tecCfg.cierreOn !== false ? sinCerrarHoy().length : 0;
   const h = [
     ['rayo', 'Qué hacer ahora', qh.length, qhU, 'abrirQueHacer()', 'Lo que corre más riesgo ahora mismo, de más a menos urgente'],
     ['sol', 'Revisión de la mañana', rev, rev, 'abrirRevision()', `Incidencias sin cerrar con fecha de visita de los últimos ${REV_DIAS} días`],
     ['calendario', 'Mañana listo', man || '✓', man && horaPasada('15:00'), 'abrirMananaListo()', 'Lo que falta por dejar resuelto para el próximo día laborable'],
     sc && ['alerta', 'Sin cerrar hoy', sc, sc, 'abrirSinCerrar()', 'Visitas de hoy que siguen en PRESENCIAL sin «finalizado» del técnico'],
-    ['historial', 'Mis cambios', c.length ? c.length + (mal ? ` · ${mal} ✕` : '') : '', mal, "abrirMisCambios('hoy')", 'Todo lo que has hecho hoy en ATGO desde Despacho, con su resultado'],
-    ['reparto', 'Propuesta del día', '', 0, 'abrirPropuesta()', 'Reparte lo pendiente de asignar de tu zona'],
-    ['copiar', 'Copiar resumen', '', 0, 'copiarResumenJornada()', 'Texto listo para pegar a tu responsable'],
     ['grafico', 'Informe semanal', '', 0, 'abrirInforme()', 'Informe de la semana, con histórico de 8 semanas']
   ].filter(Boolean);
   return h;
@@ -886,7 +787,7 @@ function renderDia(force) {
   const feed = feedBase.filter(e => !novTipo || e.tipo === novTipo).slice(0, 80);
   // Todo visto: se enseñan los últimos cambios de hoy, atenuados
   const ultimos = !feedBase.length && novFiltro === 'nv' ? evPerfil.filter(e => isoHoy(new Date(e.ts)) === isoHoy()).slice(0, 5) : [];
-  const evLi = e => `<li class="${e.visto ? '' : 'nv'}${evImportante(e) ? ' imp' : ''}" data-key="${esc(e.tipo === 'ruta' ? '' : e.key)}" ${e.tipo === 'ruta' ? 'data-go="man"' : ''}>
+  const evLi = e => `<li class="${e.visto ? '' : 'nv'}${evImportante(e) ? ' imp' : ''}" data-key="${esc(e.key)}">
           <span class="t">${esc(cuando(e.ts))}</span>
           <span class="w">${e.num ? `<b class="mono">${esc(e.num)}</b> · ` : ''}${esc(e.op)}${e.sede ? ' · ' + esc(e.sede) : ''}</span>
           <span class="x tipo-${e.tipo}">${esc(evTexto(e))}</span></li>`;
@@ -988,8 +889,7 @@ document.querySelector('main').addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
   if (go && go.dataset.go) {
     const g = go.dataset.go;
-    if (g === 'man') showTab('man');
-    else if (g === 'mio') { zonaSel = 'DISPATCHER'; showTab('inc'); }
+    if (g === 'mio') { zonaSel = 'DISPATCHER'; showTab('inc'); }
     else if (g === 'sin') showTab('sin');
     else { const s = document.getElementById(g); if (s) { if (s.classList.contains('cerrada')) plegar(g, false); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     return;

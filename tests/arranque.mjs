@@ -30,7 +30,7 @@ const rows = [
 ];
 const pool = [{ ...T(9, 'XXX-0CEUTA', '', '', 'PRESENCIAL', 'Hiper Ceuta', 'CEUTA'), desOperario: 'PENDIENTE ASIGNAR CEUTA' }];
 const payload = { type: 'atgo-data', partial: false, v: null, rows, pool, poolOps: { 'XXX-0CEUTA': 'PENDIENTE ASIGNAR CEUTA' }, at: Date.now(), caps: ['hilo', 'estado', 'editar', 'asignar', 'pool'], estados: [] };
-const hilos = { '2026/00/1': { at: Date.now(), items: [{ ts: Date.now() - 7200000, u: 'ADMIN', n: '', e: '', t: 'Duración estimada de la intervención: 2 h' }, { ts: Date.now() - 3600000, u: 'DSG', n: '', e: '', t: 'El usuario DSG ha iniciado el ticket' }] } };
+const hilos = { '2026/00/9': { at: Date.now(), items: [{ ts: Date.now() - 3600000, u: 'SM', n: '', e: 'CREADO', t: 'Apertura de incidencia Título: IMPRESORA TICKET - AVERIA Descripción: CAJA 3 - Impresora ticket: Toshiba - Mod. 4610-1NR - SN: 123456789. No imprime bien el lateral' }] }, '2026/00/1': { at: Date.now(), items: [{ ts: Date.now() - 7200000, u: 'ADMIN', n: '', e: '', t: 'Duración estimada de la intervención: 2 h' }, { ts: Date.now() - 3600000, u: 'DSG', n: '', e: '', t: 'El usuario DSG ha iniciado el ticket' }] } };
 
 const errores = [];
 let navegador;
@@ -57,10 +57,23 @@ try {
     window.dispatchEvent(new MessageEvent('message', { data: { ...p, at: Date.now() }, origin: 'https://atgo.tier1.es', source: fr.contentWindow }));
     await paso(300);
     out.filas = rows.length; out.sinAsignar = poolRows.length; out.avisoVersion = syncVieja;
-    for (const v of [abrirQueHacer, abrirPropuesta, abrirMananaListo]) { v(); await paso(60); out['ventana_' + v.name] = document.getElementById('modal').innerText.length > 10; cerrarModal(); }
+    for (const v of [abrirQueHacer, abrirMananaListo]) { v(); await paso(60); out['ventana_' + v.name] = document.getElementById('modal').innerText.length > 10; cerrarModal(); }
     tecCfg.vistaInc = 'tabla'; showTab('inc'); await paso(60); out.tablaDensa = !!document.querySelector('.inc-tabla'); tecCfg.vistaInc = '';
     out.sinPlantillasRotas = !document.body.innerHTML.includes('${');
-    for (const t of ['dia', 'sin', 'inc', 'sem', 'man']) { showTab(t); await paso(150); out['vista_' + t] = document.getElementById({ dia: 'viewDia', sin: 'viewSin', inc: 'viewInc', sem: 'viewSem', man: 'viewMan' }[t]).innerText.length > 20; }
+    // Almacén con datos simulados: técnico de Ceuta, operaciones de Ceuta, otro perfil (Madrid) y uno de consumido (no se muestra)
+    recibirAlmacen({ type: 'atgo-almacen', at: Date.now(), segundos: 1, fallos: [], almacenes: { OCE1: 'JIFC, VANKIT 1 OPERACIONES CEUTA', 'O-CE': 'ALMACEN OPERACIONES CEUTA', OMD1: 'AGUR, VANKIT 1 OPERACIONES MADRID', 'A-SC': 'ALMACEN GENERICO SEVILLA CONSUMIDO' },
+      filas: [['OCE1', 'CRF00075', 'CABEZAL TÉRMICO IBM 4610-1NR (ARIBA 83941)', 1, 1, 0], ['O-CE', 'CRF00075', 'CABEZAL TÉRMICO IBM 4610-1NR (ARIBA 83941)', 3, 3, 0], ['OMD1', 'CRF00085', 'CABLE VGA 1,5 METROS', 2, 2, 0], ['A-SC', 'CRF00075', 'CABEZAL TÉRMICO IBM 4610-1NR (ARIBA 83941)', 5, 5, 0]],
+      articulos: [['CRF00074', 'IMPRESORA 4610-1NR (ARIBA 83969)'], ['CRF00075', 'CABEZAL TÉRMICO IBM 4610-1NR (ARIBA 83941)'], ['CRF00295', 'CABLE IBM/TOSHIBA POWERUSB 24 V IMP 4610-1NR'], ['CRF00080', 'IMPRESORA 4610-2NR (ARIBA 83963)'], ['CRF00085', 'CABLE VGA 1,5 METROS']] });
+    for (const t of ['dia', 'sin', 'inc', 'alm']) { showTab(t); await paso(150); out['vista_' + t] = document.getElementById({ dia: 'viewDia', sin: 'viewSin', inc: 'viewInc', alm: 'viewAlm' }[t]).innerText.length > 20; }
+    out.almLista = document.querySelectorAll('.alm-it').length; almVer.q = '4610'; renderAlmacen(); out.almBusca = document.querySelectorAll('.alm-res .alm-q').length;
+    almVer.q = ''; almVer.sel = 'op:JIFC'; renderAlmacen(); out.almDetalle = document.querySelectorAll('.alm-tabla tbody tr').length; almVer.sel = '';
+    { const t9 = ticketDe('2026/00/9'), m = almMaterial(t9); const k = m.kits[0] || {};
+      // Kit del 4610-1NR: impresora (sin stock), cabezal (4 uds útiles: lo de consumido no cuenta; «por la avería») y cable (sin stock); nada del 4610-2NR
+      out.almMaterial = m.ver.includes('4610-1NR') && k.equipo.map(a => a.c + ':' + a.n).join() === 'CRF00074:0' && k.pieza.map(a => a.c + ':' + a.n + (a.sug ? '*' : '')).join() === 'CRF00075:4*'
+        && k.cable.map(a => a.c + ':' + a.n).join() === 'CRF00295:0' && k.equipoSin && !m.sinMaterial && [...almOpsCon(t9)].join() === 'JIFC';
+      const t2 = { ...t9, key: '2026/00/77', num: '202600000077', referencia: 'IMPRESORA 4610-2NR no imprime' }, m2 = almMaterial(t2);
+      out.almSinMaterial = m2.sinMaterial && m2.kits[0].equipo[0].c === 'CRF00080' && almFichaHtml(t2.key, t2).includes('SIN MATERIAL') && almSinHtml(t2).includes('Sin material'); }
+    showTab('sin'); await paso(60); out.almSin = !!document.querySelector('.alm-sin'); openTicket('2026/00/9', 'res'); await paso(60); out.almFicha = !!document.querySelector('.alm-ficha'); closeTicket();
     for (const tab of ['res', 'act', 'his']) { openTicket('2026/00/1', tab); await paso(100); }
     out.duracion = document.getElementById('dwPanel').innerText.includes('Historial');
     closeTicket();
@@ -74,7 +87,6 @@ try {
     openPalette(); document.getElementById('palInput').value = 'ceuta'; palRender(); out.buscador = palItems.length > 0; closePalette();
     filtroInc.dsp = 'DSP1'; showTab('inc'); await paso(150); out.filtroDsp = filtroInc.dsp; filtroInc.dsp = '';
     // Filtro por DSP y orden de Sin asignar por urgencia (caduca antes > más antigua)
-    filtroInc.dsp = 'DSP1'; out.zonasDsp1 = zonasVisibles().length > 0; filtroInc.dsp = 'DSP2'; out.zonasDsp2 = zonasVisibles().length; filtroInc.dsp = '';
     const base = poolRows[0];
     poolRows = [{ ...base, key: '2026/00/91', fRegistroISO: '2026-01-01T10:00:00Z' }, { ...base, key: '2026/00/92', fRegistroISO: '2026-09-01T10:00:00Z' }, { ...base, key: '2026/00/93', fRegistroISO: '2026-10-01T10:00:00Z' }];
     guardarNota('2026/00/93', { cad: '2026-12-20T10:00' });
@@ -84,12 +96,11 @@ try {
     abrirMisCambios('hoy'); out.misCambios = document.querySelectorAll('#modal table.camb tbody tr').length; cerrarModal();
     abrirSinCerrar(); out.sinCerrar = document.querySelectorAll('#modal .sc-it').length; cerrarModal();
     out.olvidada = olvidada(poolRows.find(r => r.key === '2026/00/91'));
-    showTab('dia'); out.botonMisCambios = /Mis cambios\s*1\b/.test(document.getElementById('viewDia').innerText);
+    out.botonMisCambios = /Mis cambios · 1\b/.test(misCambiosPie());
     // Festivos: 12/10 es fiesta nacional; el viernes 9/10 de 2026 el próximo laborable es el martes 13
     out.festivo = festivo(new Date(2026, 9, 12, 12)); out.proxLab = isoHoy(nextWorkday(new Date(2026, 9, 9, 12)));
     out.viernesSanto = festivo(new Date(2027, 2, 26, 12));
     // Rellenar el día, contacto y sede en la ficha
-    rellenarDia('DSG', isoHoy(nextWorkday())); out.rellenar = !!document.querySelector('#modal .rd-l, #modal .dempty'); cerrarModal();
     out.contacto = /tel:600111222/.test(contactoHtml({ telefono: '600 111 222', email: 'a@b.es' }));
     out.sede = sedeOtras('2026/00/3', rows.find(r => r.key === '2026/00/3')).length;
     // Nómina: baja (sale del selector), apariencia y modo accesible
@@ -97,8 +108,7 @@ try {
     // Vacaciones desde hoy: fuera de Incidencias y Planificación, con aviso, y no se propone
     { const hoy = isoHoy(); document.getElementById('vd-DSG').value = hoy; document.getElementById('vh-DSG').value = hoy; nomVacAnadir('DSG');
       showTab('inc'); const sinDsg = !document.querySelector('#groupsPanel .tg[data-op="DSG"]'), aviso = /DSG de vacaciones/.test((document.querySelector('.aus-aviso') || {}).textContent || '');
-      showTab('sem'); const semSin = !zonasVisibles().some(z => z.ops.includes('DSG'));
-      out.vacaciones = sinDsg && aviso && semSin && !/value="DSG"/.test(opcionesTecnico([], '', true));
+      out.vacaciones = sinDsg && aviso && !/value="DSG"/.test(opcionesTecnico([], '', true));
       perfilCfg.nomina.DSG.vac = []; guardarPerfiles(); abrirNomina(); }
     nomBaja('ACAB', true); out.bajaSelector = !/value="ACAB"/.test(opcionesTecnico([], '', true)); nomBaja('ACAB', false); cerrarModal();
     setPref('acento', 'atgo'); out.acento = getComputedStyle(document.documentElement).getPropertyValue('--acento').trim();
@@ -127,9 +137,9 @@ try {
     out.errores = diagLista().map(d => d.msg);
     return out;
   }, payload);
-  const esperado = { revision: true, conflictoSede: true, actualizar: true, vacaciones: true, lote: 'despacho-editar-lote:3 · 3 · true', nomina: 69, bajaSelector: true, acento: '#0b8ad6', accesible: true, amplia: true, novedades: 6, sinNombre: 0, festivo: 'Fiesta Nacional', proxLab: '2026-10-13', viernesSanto: 'Viernes Santo', rellenar: true, contacto: true, sede: 4, misCambios: 1, sinCerrar: 1, olvidada: true, botonMisCambios: true, zonasDsp1: true, zonasDsp2: 0, ordenSin: '93,91,92', filtroDsp: 'DSP1', perfilDSP2: 16, perfilDSP5: 5, selectorCorto: true, selectorTodos: 70, filas: 6, sinAsignar: 1, avisoVersion: 'atgo', enCurso: 'c', marcadas: 1, buscador: true, duracion: true };
+  const esperado = { revision: true, conflictoSede: true, actualizar: true, vacaciones: true, lote: 'despacho-editar-lote:3 · 3 · true', nomina: 69, bajaSelector: true, acento: '#0b8ad6', accesible: true, amplia: true, novedades: 6, sinNombre: 0, festivo: 'Fiesta Nacional', proxLab: '2026-10-13', viernesSanto: 'Viernes Santo', contacto: true, sede: 4, misCambios: 1, sinCerrar: 1, olvidada: true, botonMisCambios: true, almLista: 2, almBusca: 2, almDetalle: 1, almMaterial: true, almSinMaterial: true, almSin: true, almFicha: true, ordenSin: '93,91,92', filtroDsp: 'DSP1', perfilDSP2: 16, perfilDSP5: 5, selectorCorto: true, selectorTodos: 70, filas: 6, sinAsignar: 1, avisoVersion: 'atgo', enCurso: 'c', marcadas: 1, buscador: true, duracion: true };
   for (const [k, v] of Object.entries(esperado)) if (r[k] !== v) errores.push(`${k}: esperado ${JSON.stringify(v)}, obtenido ${JSON.stringify(r[k])}`);
-  for (const t of ['dia', 'sin', 'inc', 'sem', 'man']) if (!r['vista_' + t]) errores.push('La vista ' + t + ' está vacía');
+  for (const t of ['dia', 'sin', 'inc', 'alm']) if (!r['vista_' + t]) errores.push('La vista ' + t + ' está vacía');
   r.errores.forEach(e => errores.push('Diagnóstico: ' + e));
 
   // Casos límite: COORD (todos los técnicos, filtro por DSP) y un perfil vacío. Deben abrir todas las vistas sin errores.
@@ -146,12 +156,11 @@ try {
     await pg.goto(url + '#dia'); await pg.waitForTimeout(1200);
     const x = await pg.evaluate(async () => {
       const paso = ms => new Promise(r => setTimeout(r, ms)), o = { perfil: PERFIL, dsps: dspsDelPerfil().length, inicio: location.hash };
-      for (const t of ['dia', 'sin', 'inc', 'sem', 'man']) { showTab(t); await paso(100); }
-      for (const d of dspsDelPerfil()) { filtroInc.dsp = d; showTab('sem'); showTab('sin'); showTab('inc'); await paso(30); }
+      for (const t of ['dia', 'sin', 'inc', 'alm']) { showTab(t); await paso(100); }
+      for (const d of dspsDelPerfil()) { filtroInc.dsp = d; showTab('alm'); showTab('sin'); showTab('inc'); await paso(30); }
       filtroInc.dsp = ''; abrirPerfiles(); cerrarModal(); abrirMisCambios(); cerrarModal(); abrirSinCerrar(); cerrarModal();
       // COORD abre CONTROL (Mi día y Sin asignar no aplican); cada filtro de DSP y cada lista se pintan sin errores
       if (esCoord()) { showTab('ctl'); for (const v of ['pres', 'cad', 'hoy', 'ruta', 'todas']) for (const d of ['', 'DSP1', 'DSP2']) { ctl.dsp = d; ctlSet('vista', v); } ctl.dsp = ''; o.ctlKpis = document.querySelectorAll('#viewCtl .ctl-kpi').length; o.ctlPend = !!document.getElementById('ctlPend'); const c1 = (rows.find(r => r.descCliente && !/^XXX/.test(r.operario)) || {}).descCliente; if (c1) { ctlSet('cli', c1); o.ctlCliente = ctl.vista === 'todas' && document.querySelectorAll('#viewCtl .ctl-cols section:last-child tbody tr').length === ctlFiltradas().todas.length && ctlFiltradas().todas.length > 0; ctlSet('cli', ''); } const conP = rows.filter(r => !/^XXX/.test(r.operario)).slice(0, 2); conP.forEach(r => { r.proyecto = 'P1'; r.desProyecto = 'Proyecto uno'; }); ctlSet('proy', 'P1'); o.ctlProyecto = ctlFiltradas().todas.length === conP.length && document.querySelector('#viewCtl select.ctl-proy') && /Proyecto uno/.test(document.querySelector('#viewCtl select.ctl-proy').textContent); ctlSet('proy', ''); { const ay = new Date(); ay.setDate(ay.getDate() - 2); poolRows.push({ key: '2026/00/88881', num: '20260088881', operario: 'XXX-0CEUTA', estado: 'PRESENCIAL', descSede: 'P1', descCliente: 'C', fVisita: ddmmyyyy(ay) }, { key: '2026/00/88882', num: '20260088882', operario: 'XXX-0CEUTA', estado: 'PRESENCIAL', descSede: 'P2', descCliente: 'C', fVisita: '' }); const kr = revisionLista().map(tkey); o.revCoord = kr.includes('2026/00/88881') && !kr.includes('2026/00/88882') && /Revisión de la mañana/.test(document.getElementById('viewCtl').textContent); abrirRevision(); cerrarModal(); poolRows.splice(-2, 2); } ctl.vista = 'todas'; ctlOrden('main', 5); const est = ctlFiltradas().todas.map(r => norm(r.estado)); o.ctlOrden = est.every((e, i) => !i || est[i - 1].localeCompare(e, 'es') <= 0) && !!document.querySelector('#viewCtl .ctl-ord.on'); ctl.ord.main = null; openTicket(tkey(conP[0])); o.fichaProyecto = /Proyecto uno/.test(document.getElementById('dwPanel').textContent); closeTicket(); }
-      o.semVacia = /no tiene técnicos/.test((showTab('sem'), document.getElementById('viewSem').innerText));
       o.errores = diagLista().map(d => d.msg); return o;
     });
     await c2.close();
@@ -161,9 +170,9 @@ try {
   const coord = await escenario('COORD', { activo: 'COORD', matriz1: true, tecs: {} });
   if (coord.perfil !== 'COORD' || coord.dsps !== 5 || coord.ctlKpis !== 5 || !coord.ctlPend || coord.ctlCliente === false || !coord.ctlProyecto || !coord.revCoord || !coord.ctlOrden || !coord.fichaProyecto || coord.inicio !== '#ctl') errores.push('COORD: ' + JSON.stringify(coord));
   const vacio = await escenario('Perfil vacío', { activo: 'DSP5', matriz1: true, tecs: { DSP1: [], DSP2: [], DSP3: [], DSP4: [], DSP5: [], COORD: [] } });
-  if (vacio.perfil !== 'DSP5' || !vacio.semVacia) errores.push('Perfil vacío: ' + JSON.stringify(vacio));
+  if (vacio.perfil !== 'DSP5') errores.push('Perfil vacío: ' + JSON.stringify(vacio));
   // Abrir la app directamente en cada pestaña (al arrancar, algunas funciones de ajustes.js aún no existen)
-  for (const h of ['#sin', '#inc', '#sem', '#man']) {
+  for (const h of ['#sin', '#inc', '#alm']) {
     const pg = await ctx.newPage();
     pg.on('pageerror', e => errores.push(`Arranque en ${h} · error de página: ${e.message}`));
     await pg.goto(url + h); await pg.waitForTimeout(900); await pg.close();

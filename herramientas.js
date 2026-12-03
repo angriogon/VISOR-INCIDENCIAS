@@ -1,8 +1,8 @@
 // ===== Herramientas: cerradas, material, caducidad (SLA), copia en OneDrive, ruta en Maps,
-// sugerencia de técnico, correos del día e informe semanal.
+// sugerencia de técnico, correo e informe semanal.
 // Usa utilidades de app.js y dia.js (rows, eventos, hilos, notas, norm, esc…) solo en tiempo de llamada.
 
-const CERR_KEY = 'dispatcher_cerradas_v1', JORN_KEY = 'dispatcher_jornadas_v1', MAILS_KEY = 'dispatcher_correos_v1', SLA_KEY = 'dispatcher_sla_avisos_v1';
+const CERR_KEY = 'dispatcher_cerradas_v1', JORN_KEY = 'dispatcher_jornadas_v1', SLA_KEY = 'dispatcher_sla_avisos_v1';
 const CERRADAS_DIAS = 15;
 const MATERIAL = 'PTE. MOVER MATERIAL';
 const SLA_AVISO_HORAS = 4;          // aviso de Windows cuando a un ticket le quedan menos horas
@@ -10,7 +10,6 @@ const SLA_PRONTO_HORAS = 48;        // aparece en "Caducidades" de Mi día
 
 let cerradas = lsGet(CERR_KEY, {});
 let jornadas = lsGet(JORN_KEY, {});
-let correosEnv = lsGet(MAILS_KEY, {});
 let slaAvisados = lsGet(SLA_KEY, {});
 
 // ===== 1. Historial de cerradas (15 días) =====
@@ -193,9 +192,9 @@ function urlRuta(op, f) {
   return 'https://www.google.com/maps/dir//' + p.map(x => encodeURIComponent(x.gls ? x.label : direccionMaps(x.r))).join('/');
 }
 function abrirRuta(op, f) {
-  const u = urlRuta(op, f || ddmmyyyy(manDate));
+  const u = urlRuta(op, f || todayStr());
   if (!u) { toast('Sin visitas con dirección para ese día'); return; }
-  if (paradasRuta(op, f || ddmmyyyy(manDate)).length > 10) toast('Más de 10 paradas: Google Maps puede no mostrarlas todas');
+  if (paradasRuta(op, f || todayStr()).length > 10) toast('Más de 10 paradas: Google Maps puede no mostrarlas todas');
   window.open(u, 'maps-' + op);
 }
 
@@ -244,23 +243,7 @@ function sugerenciaHtml(r) {
   </div>`;
 }
 
-// ===== 7. Correos del día (Outlook) =====
-const CORREO_DEF = {
-  asunto: 'Visita técnica programada · Nº {num} · {sede}',
-  cuerpo: 'Buenos días:\n\nLes confirmamos que la incidencia Nº {num}{ref} tiene visita técnica programada el {dia}{hora} en {sede} ({direccion}).\n\nTécnico asignado: {tecnico}.\n\nUn saludo.',
-  cc: '', resumenPara: ''
-};
-function cfgCorreo() { return { ...CORREO_DEF, ...(tecCfg.correo || {}) }; }
-function visitasCorreo(f) { return sortByHora(rows.filter(r => esPresencial(r) && r.fVisita === f && TECNICOS.includes(cleanInitials(r.operario)))).sort((a, b) => opIndex(a.operario) - opIndex(b.operario) || horaMin(a.desdeHora) - horaMin(b.desdeHora)); }
-function varsCorreo(r) {
-  const d = parseEs(r.fVisita);
-  return {
-    num: r.num, sede: r.descSede || '', direccion: r.domicilio || '', cliente: r.descCliente || '',
-    dia: d ? diaLargo(d) + '/' + d.getFullYear() : r.fVisita,
-    hora: r.desdeHora ? (r.hastaHora ? ` de ${r.desdeHora} a ${r.hastaHora}` : ` a las ${r.desdeHora}`) : '',
-    ref: r.referencia ? ` (ref. ${r.referencia})` : '', tecnico: nombreTecnico(r) || r.operario
-  };
-}
+// ===== 7. Correo (mailto) y plantillas =====
 function rellenar(s, v) { return String(s || '').replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m); }
 function mailto(to, subject, body, cc) {
   const enc = s => encodeURIComponent(s || '').replace(/%40/g, '@').replace(/%2C/gi, ',').replace(/%3B/gi, ';');
@@ -270,63 +253,6 @@ function mailto(to, subject, body, cc) {
   if (body != null) q.push('body=' + encodeURIComponent(body));
   const a = document.createElement('a'); a.href = 'mailto:' + enc(to) + '?' + q.join('&'); a.click();
 }
-function abrirCorreo(key) {
-  const r = rows.find(x => tkey(x) === key); if (!r) return;
-  const c = cfgCorreo(), v = varsCorreo(r);
-  mailto(r.email || '', rellenar(c.asunto, v), rellenar(c.cuerpo, v), c.cc);
-  const f = r.fVisita; correosEnv[f] = correosEnv[f] || {}; correosEnv[f][key] = Date.now();
-  Object.keys(correosEnv).forEach(k => { const d = parseEs(k); if (d && dias(d) > 15) delete correosEnv[k]; });
-  lsSet(MAILS_KEY, correosEnv);
-  renderCorreos();
-}
-function abrirSiguienteCorreo() {
-  const f = ddmmyyyy(manDate), env = correosEnv[f] || {};
-  const r = visitasCorreo(f).find(x => !env[tkey(x)]);
-  if (!r) { toast('Ya has abierto el correo de todas las visitas de este día'); return; }
-  abrirCorreo(tkey(r));
-}
-function correoResumen() {
-  const f = ddmmyyyy(manDate), vis = visitasCorreo(f), c = cfgCorreo();
-  if (!vis.length) { toast('Sin visitas ese día'); return; }
-  const d = parseEs(f), out = [`Visitas técnicas programadas para el ${diaLargo(d)}/${d.getFullYear()}:`, ''];
-  let opPrev = '';
-  vis.forEach(r => {
-    if (r.operario !== opPrev) { if (opPrev) out.push(''); out.push(`${r.operario} · ${nombreTecnico(r)}`); opPrev = r.operario; }
-    out.push(`  ${r.desdeHora || 'Sin hora'} · Nº ${r.num} · ${r.descSede || ''} · ${r.domicilio || ''}${r.referencia ? ' · Ref ' + r.referencia : ''}`);
-  });
-  const body = out.join('\n').replace(/^\n+/, '') + `\n\nTotal: ${plural(vis.length, 'visita')}.`;
-  const subject = `Visitas programadas · ${diaLargo(d)}`;
-  // Windows corta los enlaces mailto muy largos: en ese caso el texto va al portapapeles
-  if (encodeURIComponent(body).length > 1800) { copyText(body); mailto(c.resumenPara, subject, null, c.cc); toast('El resumen es largo: está copiado, pégalo en el correo'); }
-  else mailto(c.resumenPara, subject, body, c.cc);
-}
-let correosAbierto = false;
-function toggleCorreos() { correosAbierto = !correosAbierto; renderCorreos(); }
-function renderCorreos() {
-  const p = document.getElementById('mailPanel'); if (!p) return;
-  p.style.display = correosAbierto ? '' : 'none';
-  if (!correosAbierto) return;
-  const f = ddmmyyyy(manDate), vis = visitasCorreo(f), env = correosEnv[f] || {}, c = cfgCorreo();
-  const hechos = vis.filter(r => env[tkey(r)]).length;
-  p.innerHTML = `<div class="mhead"><span>Correos de las visitas del ${esc(diaLargo(manDate))} <em>${hechos}/${vis.length} abiertos</em></span><button class="btn sm" onclick="toggleCorreos()">Cerrar</button></div>
-  <div class="mbody">
-    <div class="acts">
-      <button class="btn pri" onclick="abrirSiguienteCorreo()">Abrir siguiente en Outlook</button>
-      <button class="btn" onclick="correoResumen()" title="Un solo correo con todas las visitas del día">Correo resumen del día</button>
-      <span class="hint">Un correo por visita al contacto del ticket en ATGO. Pulsa "Abrir siguiente" tras enviar cada uno.</span>
-    </div>
-    <ul class="mails">${vis.map(r => `<li class="${env[tkey(r)] ? 'ok' : ''}"><span class="ck">${env[tkey(r)] ? '✓' : ''}</span><b class="mono">${esc(r.num)}</b><span class="op">${esc(r.operario)}</span><span class="tx">${esc(r.desdeHora || '--:--')} · ${esc(r.descSede || '')}</span><span class="ml">${r.email ? esc(r.email) : '<i>sin correo en ATGO</i>'}</span><button class="btn sm" onclick="abrirCorreo('${jsq(tkey(r))}')">${env[tkey(r)] ? 'Reabrir' : 'Abrir'}</button></li>`).join('') || '<li class="none">Sin visitas presenciales ese día.</li>'}</ul>
-    <details class="tp-det"><summary>Plantilla del correo</summary>
-      <div class="mbody" style="padding:8px 0 0">
-        <label class="fl">Asunto<input value="${esc(c.asunto)}" oninput="setCorreo('asunto',this.value)"></label>
-        <label class="fl">Texto (campos: {num} {sede} {direccion} {dia} {hora} {ref} {tecnico} {cliente})<textarea rows="7" oninput="setCorreo('cuerpo',this.value)">${esc(c.cuerpo)}</textarea></label>
-        <div class="fgrid"><label class="fl">CC (opcional)<input value="${esc(c.cc)}" oninput="setCorreo('cc',this.value)"></label>
-        <label class="fl">Para del correo resumen<input value="${esc(c.resumenPara)}" oninput="setCorreo('resumenPara',this.value)" placeholder="responsable@empresa.com"></label></div>
-      </div>
-    </details>
-  </div>`;
-}
-function setCorreo(k, v) { tecCfg.correo = { ...cfgCorreo(), [k]: v }; saveTec(); }
 
 // ===== 8. Informe semanal =====
 // Cada carga guarda la foto del día (por técnico) para poder sumar la semana.

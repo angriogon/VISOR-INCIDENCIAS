@@ -19,7 +19,7 @@ Publicada en GitHub Pages: https://angriogon.github.io/VISOR-INCIDENCIAS/
 
 - **Sin build, sin npm, sin framework.** HTML + JS estático. GitHub Pages publica la raíz tal cual.
 - **Scripts clásicos que comparten el ámbito global** (no son módulos ES). Orden de carga en `index.html`:
-  `dia.js` → `herramientas.js` → `edicion.js` → `panel.js` → `coord.js` → `prioridades.js` → `alta.js` → `analisis.js` → `app.js` → `ajustes.js`. Excel (XLSX) y Leaflet se cargan
+  `dia.js` → `herramientas.js` → `edicion.js` → `panel.js` → `coord.js` → `prioridades.js` → `alta.js` → `analisis.js` → `almacen.js` → `app.js` → `ajustes.js`. Excel (XLSX) y Leaflet se cargan
   al usarlos con `cargarLibreria` (app.js).
   El arranque de `ajustes.js` va en `DOMContentLoaded` (cuando ya existe todo).
   Las funciones se llaman entre archivos solo *en tiempo de llamada*: en el nivel superior de un archivo
@@ -32,7 +32,7 @@ Publicada en GitHub Pages: https://angriogon.github.io/VISOR-INCIDENCIAS/
   que pueden atender una zona. Los técnicos fuera de ZONAS_BASE se agrupan en una zona con el nombre de su perfil (`perfilDeOp`).
   Selector de técnico único: `opcionesTecnico` (panel.js). Ventana de perfiles: `abrirPerfiles` (ajustes.js).
   Nómina (⚙ › Técnicos, `abrirNomina` en ajustes.js): altas, zona/DSP y bajas en `perfilCfg.nomina`; se aplica sobre `ZONAS_BASE`
-  al arrancar (`NOMINA`/`moverEnZonas` en app.js). Los no disponibles (`noDisponible(op, fecha)` = baja o vacaciones `nomina[op].vac`) no salen en los paneles ni se proponen al asignar (recomendar, opcionesTecnico, zonasVisibles, render).
+  al arrancar (`NOMINA`/`moverEnZonas` en app.js). Los no disponibles (`noDisponible(op, fecha)` = baja o vacaciones `nomina[op].vac`) no salen en los paneles ni se proponen al asignar (recomendar, opcionesTecnico, render).
   A atgo-sync se manda `operarios` (perfil activo, lo que se sincroniza) y `permitidos` (todos, a quién se puede asignar).
 - **Persistencia:** `localStorage` con claves `dispatcher_<nombre>_v1`, siempre vía `lsGet`/`lsSet` (o `lsTexto`/`lsPonTexto`/`lsQuita` para textos sueltos; dia.js).
   Si añades datos nuevos, inclúyelos en `exportBackup`/`restoreBackup` (dia.js).
@@ -42,7 +42,7 @@ Publicada en GitHub Pages: https://angriogon.github.io/VISOR-INCIDENCIAS/
   Con la extensión los mensajes van por el puente `{__despacho:'de-atgo'|'a-atgo'|'a-extension'|'puente'}` (`ATGO_PUENTE`/`puenteAtgo` en app.js; `puente-atgo.js` y `puente-despacho.js`):
   - ATGO → PWA: `atgo-data`, `atgo-hilo`, `atgo-estado`, `atgo-editado`, `atgo-status`, `atgo-hello`
     (se reciben en `app.js`, `window.addEventListener('message', …)`).
-  - PWA → ATGO: `despacho-ready`, `despacho-config` (lista de técnicos = `TODOS_OPS`), `despacho-refresh`, `despacho-hilo`, `despacho-editar`, `despacho-estado`.
+  - PWA → ATGO: `despacho-ready`, `despacho-config` (lista de técnicos = `TODOS_OPS`), `despacho-refresh`, `despacho-hilo`, `despacho-editar`, `despacho-estado`, `despacho-almacen` (→ `atgo-almacen` y `atgo-almacen-prog`, solo lectura).
   - Con un campo en uso (`ocupado()` en app.js) no se repinta: `atgo-data` queda en `atgoEnCola` y `refreshVisible` marca `refrescoPendiente`.
   - El token de ATGO nunca sale de su pestaña. No cambies eso.
 
@@ -50,23 +50,24 @@ Publicada en GitHub Pages: https://angriogon.github.io/VISOR-INCIDENCIAS/
 
 | Archivo | Contiene |
 |---|---|
-| `index.html` | Estructura: cabecera, pestañas y contenedores de las vistas (`viewDia`, `viewSin`, `viewInc`, `viewSem`, `viewMan` = día de Planificación) |
+| `index.html` | Estructura: cabecera, pestañas y contenedores de las vistas (`viewDia`, `viewSin`, `viewInc`, `viewAlm`, `viewCtl`) |
 | `styles.css` | Estilos. Al principio, el sistema de diseño: `--acento` (color elegido), `--marca` (textos), `--marca-fondo` (rellenos con texto blanco), `--warn`; letra de 11 px como mínimo; iconos con `ico()` (dia.js) |
-| `app.js` | Configuración (`ZONAS_BASE`, perfiles, `ESTADOS`, `COLS`, `TEC_DEF`/`tecCfg`), carga Excel, `render()` (Incidencias), filtros (`filtroInc`, filtros guardados), `estadoPill`, `renderManana()` (día), WhatsApp (`abrirWa`, plantillas, `enviarTodasRutas`), `showTab()`, `applyAtgo` (con `cargaSospechosa`), recepción de mensajes de ATGO |
-| `ajustes.js` | `APP_VERSION`, `NOVEDADES` (se ven las 5 últimas + `ANTERIORES`), ⚙ (`renderCfg` por secciones), perfiles, nómina, apariencia (color `ACENTOS`, densidad, accesibilidad `ACC_OPS`, foco en ventanas `vigilarVentana`), atajos de teclado, menú contextual, acciones del buscador (→), asistente, migraciones, resumen matinal y técnico sin actividad, exportar a Excel |
+| `app.js` | Configuración (`ZONAS_BASE`, perfiles, `ESTADOS`, `COLS`, `TEC_DEF`/`tecCfg`), carga Excel, `render()` (Incidencias), filtros (`filtroInc`, filtros guardados), `estadoPill`, festivos y `nextWorkday`, WhatsApp de la ficha (`abrirWa`, plantillas), `showTab()`, `applyAtgo` (con `cargaSospechosa`), recepción de mensajes de ATGO |
+| `ajustes.js` | `APP_VERSION`, `NOVEDADES` (se ven las 5 últimas + `ANTERIORES`), ⚙ (`renderCfg` por secciones), menú lateral (`disenoNuevo`, grupos Trabajo · Almacén · Herramientas, `misCambiosPie`), perfiles, nómina, apariencia (color `ACENTOS`, densidad, accesibilidad `ACC_OPS`, foco en ventanas `vigilarVentana`), atajos de teclado, menú contextual, acciones del buscador (→), asistente, migraciones, resumen matinal y técnico sin actividad, exportar a Excel |
 | `dia.js` | Diagnóstico (`diagLog`, al principio para registrar los fallos de arranque), Mi día (`renderDia`), novedades (`trackChanges`), avisos de Windows, ficha (`openTicket(key, tab)`/`renderFicha` con pestañas Resumen·Actuar·Historial), notas y seguimientos, hilos ATGO (`HILO_SISTEMA`), progreso de ruta (`rutaHoy`), buscador Ctrl+K, copia de seguridad |
-| `herramientas.js` | Cerradas 15 días, material, caducidad/SLA, ruta Google Maps y GLS, técnico sugerido, correos del día, informe semanal, copia en OneDrive |
+| `herramientas.js` | Cerradas 15 días, material (PTE. MOVER MATERIAL), caducidad/SLA, ruta Google Maps y GLS, técnico sugerido, `mailto`, informe semanal, copia en OneDrive (`IDB`) |
 | `edicion.js` | Actuar en ATGO: comentario, cambio de estado, asignar y lote (`enviarLoteAtgo`) con comprobación campo a campo |
-| `panel.js` | Sin asignar y buzón (`recomendar`, misma sede: `mismaSede`/`sedeAvisoHtml`/`sedeConfirmHtml`), aviso de sincronización, respuestas rápidas, duración (`minutosTexto`, `duracionInfo`, `estimarMin` puede ser null) y carga en horas, conflictos, reincidencias, asignación en bloque, Semana, línea de tiempo, pliegues, mapa (Leaflet + Nominatim + OSRM) |
+| `panel.js` | Sin asignar y buzón (`recomendar`, misma sede: `mismaSede`/`sedeAvisoHtml`/`sedeConfirmHtml`), aviso de sincronización, respuestas rápidas, duración (`minutosTexto`, `duracionInfo`, `estimarMin` puede ser null) y carga en horas, conflictos, reincidencias, asignación en bloque (`asignarLote`), línea de tiempo, pliegues, coordenadas (`geocodificar`, `situar`, `kmEntre`; Leaflet para el mapa nacional) |
 | `coord.js` | Perfil COORD: pestaña CONTROL (`renderControl`, `ctlListas`/`ctlFiltradas`, filtros `ctl`, `ctlPorDsp`, antigüedad), Excel por lista (`ctlExcel`), informe (`ctlInforme`, `revisarInformeAuto`) y tabla densa de Incidencias (`incTablaHtml`). `esCoord()` decide las pestañas al arrancar (app.js) |
-| `prioridades.js` | Ventanas de ayuda al DSP: Qué hacer ahora (`queHacerLista`), Propuesta del día (`propuestaDia`), Mañana listo y `visitaTrasCaducar` |
+| `prioridades.js` | Ventanas de ayuda al DSP: Qué hacer ahora (`queHacerLista`), Mañana listo y `visitaTrasCaducar` |
+| `almacen.js` | Pestaña Almacén (`renderAlmacen`, estado `almVer`): stock en positivo por técnico (`almInfo` clasifica: técnico/operaciones/otros) y búsqueda. Datos `ALM` en IndexedDB (`IDB` 'almacen'), se piden con `almPedir`/`almAuto` y llegan en `recibirAlmacen`. Catálogo maestro `ALM.cat` (`/articulo` de ATGO, con stock o sin él; `almRol`: equipo/pieza/cable, `almTokens`: modelos). Cruce con tickets: `almModelos` (modelo del motivo de apertura) → `almMaterial` → un `almKit` por modelo (`almEncaje`: exacto/base/variante; equipo, recambios, cables, genéricos de la marca; `sinMaterial` si no hay stock), `almQuien` (más cercano), `almOpsCon` (selector «tiene material»), `almFichaHtml` y `almSinHtml` |
 | `alta.js` | Ventana «Nueva incidencia» (`abrirAlta`): buscadores, confirmación y resultado. El alta la hace `altaCrear` en `atgo-sync.js` |
 | `analisis.js` | COORD: informes por cliente y proyecto, tendencias (`coordFotoHoy`), indicadores por técnico, equilibrio, mapa nacional. También `primeraVisitaResumen` (informe semanal) |
 | `movil.js` + `movil.firma.json` | Despacho móvil: vista que se abre dentro de la página de ATGO con un favorito (`tools/movil/favorito.txt`) que comprueba la firma. Lee con `leer()` (GET); la única escritura es `guardarFicha()` al asignar. **No se edita a mano:** la fuente es `tools/movil/plantilla.js` → `node tools/movil/generar.js` (pone las copias literales de la PWA, que las pruebas exigen idénticas) → `node tools/firmar-sync.mjs`. Simuladores con ATGO simulado en `tools/simuladores/` (`asig.mjs`, `act.mjs`, `app.mjs`). No forma parte de la PWA ni de `SHELL` |
 | `android/` | App Android «Despacho»: ATGO en una ventana que inyecta `assets/cargador.js` (abre Despacho móvil firmado). Se genera con `sh tools/construir-app.sh` (Docker); la clave de la app está en `%USERPROFILE%\.despacho`. Solo se reinstala si cambia la propia app (sube `versionCode`/`versionName`) |
-| `servidor/` | Motor del servidor «automation» (`motor.mjs`: ATGO sin pantalla + historial SQLite + API; `instalar.sh`: servicio `despacho-motor` y Funnel :8443; `funnel-despacho.sh`: nodo «despacho» en Docker con Funnel :443 para la red de la empresa). No forma parte de la PWA. Fase 0: solo lectura (`SOLO_LECTURA`); también hace de pestaña de ATGO para la PWA sin extensión (`/mensajes`, `/pedir` ↔ `SRV_ATGO` en ajustes.js), incluidos los cambios que el usuario confirma (`DEL_USUARIO`, cada id una sola vez); fase 1 (modo sombra): abre la PWA en `127.0.0.1:8791/app/` (`servirApp`, `cicloSombra`) y compara `recomendar` con lo que asigna el usuario (tablas `propuesta`/`sombra`); las escrituras del piloto deberán cumplir la política aprobada por el usuario (L–V, verificación, sin reintento) |
+| `servidor/` | Motor del servidor «automation» (`motor.mjs`: ATGO sin pantalla + historial SQLite + API; almacén cada 3 h los laborables y bajo petición (`pedirAlmacen`, `almacen.json`); `instalar.sh`: servicio `despacho-motor` y Funnel :8443; `funnel-despacho.sh`: nodo «despacho» en Docker con Funnel :443 para la red de la empresa). No forma parte de la PWA. Fase 0: solo lectura (`SOLO_LECTURA`); también hace de pestaña de ATGO para la PWA sin extensión (`/mensajes`, `/pedir` ↔ `SRV_ATGO` en ajustes.js), incluidos los cambios que el usuario confirma (`DEL_USUARIO`, cada id una sola vez); fase 1 (modo sombra): abre la PWA en `127.0.0.1:8791/app/` (`servirApp`, `cicloSombra`) y compara `recomendar` con lo que asigna el usuario (tablas `propuesta`/`sombra`); las escrituras del piloto deberán cumplir la política aprobada por el usuario (L–V, verificación, sin reintento) |
 | `tests/pruebas.js` | Pruebas sin dependencias (duración, caducidad, coherencia de listas y versiones). GitHub Actions las ejecuta |
-| `atgo-sync.js` | Sincronización dentro de ATGO (lista `OPERARIOS`, códigos de `ESTADOS`, `REFRESCO_MIN`, edición) |
+| `atgo-sync.js` | Sincronización dentro de ATGO (lista `OPERARIOS`, códigos de `ESTADOS`, `REFRESCO_MIN`, edición, lectura del almacén `enviarAlmacen`) |
 | `sw.js` | Service worker: `VERSION` y lista `SHELL` de archivos cacheados |
 | `extension/` + `despacho-extension.zip` | Extensión Edge/Chrome: guardián de la pestaña de ATGO (`background.js`), puentes e inicio de sesión automático. Ejecuta su copia de `atgo-sync.js` |
 

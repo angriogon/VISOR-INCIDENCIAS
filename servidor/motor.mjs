@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.4.3';
+const MOTOR_VERSION = '0.5.0';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -31,7 +31,7 @@ const SOMBRA_APP = 'http://127.0.0.1:' + PUERTO + '/app/';
 const ORIGENES = new Set(['https://angriogon.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765']);
 const ATGO = 'https://atgo.tier1.es';
 const ATGO_URL = ATGO + '/#/mistickets/';
-const SOLO_LECTURA = new Set(['despacho-config', 'despacho-refresh', 'despacho-ready', 'despacho-hilo', 'despacho-estado']);   // lo único que el motor manda a ATGO por su cuenta
+const SOLO_LECTURA = new Set(['despacho-config', 'despacho-refresh', 'despacho-ready', 'despacho-hilo', 'despacho-estado', 'despacho-almacen']);   // lo único que el motor manda a ATGO por su cuenta
 const DEL_USUARIO = new Set(['despacho-editar', 'despacho-editar-lote', 'despacho-alta-lista', 'despacho-alta']);   // solo a petición de la PWA, ya confirmados allí
 
 fs.mkdirSync(CLAVES, { recursive: true, mode: 0o700 });
@@ -43,7 +43,8 @@ const F = {
   config: path.join(DATOS, 'config.json'),         // técnicos que manda la PWA
   sync: path.join(DATOS, 'atgo-sync.js'), firma: path.join(DATOS, 'atgo-sync.firma.json'),   // última versión válida
   db: path.join(DATOS, 'historial.db'),
-  ultimo: path.join(DATOS, 'ultimo.json')          // última carga completa (para la PWA tras reiniciar el motor)
+  ultimo: path.join(DATOS, 'ultimo.json'),         // última carga completa (para la PWA tras reiniciar el motor)
+  almacen: path.join(DATOS, 'almacen.json')        // último stock de los almacenes (Despacho › Almacén)
 };
 
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
@@ -251,12 +252,14 @@ async function abrirNavegador() {
 // respuestas de hilos y estados. Cada PWA pide lo que haya desde el último número que vio.
 let colaN = 0, cola = [], vistos = new Map();   // vistos: ids de cambios ya enviados (no se repiten)
 function encolar(m) {
-  if (m.type === 'atgo-data' || m.type === 'atgo-status') cola = cola.filter(x => x.m.type !== m.type);   // de estos basta el último
+  if (['atgo-data', 'atgo-status', 'atgo-almacen', 'atgo-almacen-prog'].includes(m.type)) cola = cola.filter(x => x.m.type !== m.type);   // de estos basta el último
   cola.push({ n: ++colaN, m }); if (cola.length > 60) cola = cola.slice(-60);
   const w = esperando; esperando = []; w.forEach(f => f());
 }
 let esperando = [];   // PWA esperando mensajes nuevos (/mensajes?espera=s): se contestan al llegar uno
 { const u = leerJson(F.ultimo, null); if (u && u.type === 'atgo-data') encolar(u); }
+let almacenAt = 0, almacenPedido = 0;
+{ const a = leerJson(F.almacen, null); if (a && a.type === 'atgo-almacen' && a.at) { almacenAt = a.at; encolar(a); } }
 function recibir(m) {
   if (!m || typeof m !== 'object') return;
   if (m.type === 'atgo-status') { estado.texto = String(m.text || '').slice(0, 200); estado.error = !!m.error; encolar({ type: 'atgo-status', text: estado.texto, error: estado.error }); }
@@ -267,7 +270,12 @@ function recibir(m) {
     guardarCarga(m); encolar(m);
     try { escribirPrivado(F.ultimo, m); } catch (e) { fallo('No se pudo guardar la última carga: ' + e.message); }
   }
-  else if (m.type === 'atgo-hilo' || m.type === 'atgo-estado' || m.type === 'atgo-alta-lista') encolar(m);
+  else if (m.type === 'atgo-hilo' || m.type === 'atgo-estado' || m.type === 'atgo-alta-lista' || m.type === 'atgo-almacen-prog') encolar(m);
+  else if (m.type === 'atgo-almacen') {
+    if (m.error || !Array.isArray(m.filas)) { fallo('Almacén: ' + String(m.error || 'respuesta vacía').slice(0, 200)); encolar({ type: 'atgo-almacen', error: String(m.error || 'respuesta vacía').slice(0, 200) }); return; }
+    almacenAt = m.at; log('Almacén:', Object.keys(m.almacenes || {}).length, 'almacenes,', m.filas.length, 'líneas en', m.segundos, 's');
+    encolar(m); try { escribirPrivado(F.almacen, m); } catch (e) { fallo('No se pudo guardar el almacén: ' + e.message); }
+  }
   else if (m.type === 'atgo-editado' || m.type === 'atgo-alta') { log('Cambio', m.id, m.ok ? 'aplicado y comprobado' : 'NO aplicado: ' + String(m.error || '').slice(0, 200)); encolar(m); }
 }
 async function aAtgo(msg, delUsuario) {
@@ -360,6 +368,20 @@ async function revisar() {
   } catch (e) { fallo('Revisión: ' + e.message); }
   finally { revisando = false; }
 }
+// Almacén: se lee al pedirlo una PWA (como mucho cada 10 min) y solo, cada 3 h, los laborables de 7 a 20 h.
+// Los códigos ya conocidos se pasan para no perder almacenes sin traspasos recientes.
+async function pedirAlmacen(dePwa) {
+  const a = leerJson(F.almacen, null);
+  // Reciente (menos de 30 min): se vuelve a mandar el guardado, sin leer ATGO
+  if (dePwa && a && a.at && Date.now() - a.at < 30 * 60000) { encolar(a); return; }
+  if (Date.now() - almacenPedido < 10 * 60000 || estado.sesion !== 'ok') { if (dePwa && a) encolar(a); return; }
+  almacenPedido = Date.now();
+  await aAtgo({ type: 'despacho-almacen', codigos: a && a.almacenes ? Object.keys(a.almacenes) : [] }).catch(e => fallo('Almacén: ' + e.message));
+}
+setInterval(() => {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }).format(new Date()));
+  if (laborable() && h >= 7 && h < 20 && Date.now() - almacenAt > 3 * 3600000) pedirAlmacen();
+}, 5 * 60000);
 // Cada 30 min se mira si hay una sincronización nueva publicada: si la hay, se recarga ATGO para usarla
 setInterval(async () => {
   const c = await cargarSync();
@@ -511,6 +533,7 @@ http.createServer(async (req, res) => {
       }
       if (!SOLO_LECTURA.has(m.type)) return responder(403, { error: 'Ese mensaje no está permitido' });
       const keys = Array.isArray(m.keys) ? m.keys.map(String).filter(k => /^\d+\/[^/]+\/\d+$/.test(k)).slice(0, 200) : undefined;
+      if (m.type === 'despacho-almacen') { await pedirAlmacen(true); return responder(200, { ok: true }); }   // sin sesión, manda el guardado
       if (estado.sesion !== 'ok') return responder(503, { error: 'El servidor no tiene sesión en ATGO' });
       await aAtgo(keys ? { type: m.type, keys } : { type: m.type });
       return responder(200, { ok: true });

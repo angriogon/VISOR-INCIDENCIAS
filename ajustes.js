@@ -3,13 +3,13 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.55.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.56.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.56.0', f: '2026-12-03', l: ['Nueva sección Almacén (menú lateral, también con la tecla 4): el stock en positivo de cada técnico y de los almacenes de operaciones, por zona. Busca un artículo, un código o un modelo y ves quién lo tiene. Solo consulta: no cambia nada en ATGO.', 'El material se cruza con las incidencias: Despacho lee el modelo del motivo de apertura (p. ej. «Toshiba 4610-1NR») y lo busca en el catálogo de ATGO. En la ficha (Resumen › Material) ves todo lo de ese modelo: el equipo completo, los recambios y los cables, cada uno con su stock y quién lo tiene más cerca. Lo que no tiene stock sale en rojo, y si no hay nada, «SIN MATERIAL»: se atiende igual, a diagnosticar o a reparar sin cambiar el equipo. En Sin asignar, una etiqueta con el modelo y quién tiene el equipo. Al asignar, los técnicos con ese material salen con «tiene material».', 'Fuera Planificación (con el envío de rutas por WhatsApp y los correos del día), Propuesta del día y Copiar resumen. «Mis cambios» pasa al pie del menú lateral y solo se pone en rojo si algo falla. Los teléfonos de los técnicos están ahora en ⚙ › WhatsApp.'] },
   { v: '1.55.0', f: '2026-12-03', l: ['Libres ahora: en Mi día › Tu equipo ves con la etiqueta LIBRE a los técnicos de tu perfil que no tienen visitas pendientes hoy (sin visitas o ya las terminaron). Al pulsar, vas a Sin asignar para darles trabajo. En Incidencias, la etiqueta sale junto a su nombre.', 'Despacho móvil: lo mismo en Hoy, y solo con los técnicos del perfil elegido.'] },
   { v: '1.54.0', f: '2026-12-02', l: ['El servidor ya no salta de un perfil a otro: carga a la vez los técnicos de todos los equipos abiertos (PC, tablet) y cada uno ve solo los suyos. Se acaban las cargas que se reiniciaban y los ratos con 0 incidencias.', 'Si ATGO falla un momento (error 502, 503 o 504) o tarda demasiado, se reintenta hasta tres veces antes de rendirse. Si sigue sin responder, el punto se pone en ámbar con «ATGO no responde ahora… se reintenta en 1 min» y sigues viendo la última carga. Recarga la pestaña de ATGO para tenerlo.'] },
   { v: '1.53.0', f: '2026-12-02', l: ['Novedades solo muestra lo del dispatcher seleccionado: tickets de técnicos de tu perfil (o que pasan a serlo o dejan de serlo) y Sin asignar de tus zonas. Los comentarios cuentan por el técnico del ticket, no por quien escribe. El número de «sin ver», «Marcar todo visto» y los avisos de Windows siguen el mismo criterio. COORD lo sigue viendo todo.'] },
   { v: '1.52.0', f: '2026-11-30', l: ['Mi día: cada columna (Ahora, Pendiente por tipo, Tu equipo, Seguimiento) y cada bloque se pliega pulsando su título; los botones de plegar y desplegar de arriba lo hacen con todo.', 'Riesgos: con ✓ marcas uno como visto y no vuelve a salir hasta mañana si sigue igual. También deja de contar en «Qué hacer ahora».'] },
-  { v: '1.51.0', f: '2026-11-30', l: ['Mi día renovado: cifras del día arriba (visitas hechas, Sin asignar, Caducidades, Asignadas y Mañana) y tres columnas: Ahora, Tu equipo y Seguimiento.', 'Ahora: lo de tu zona por asignar con su ★ y un botón «Asignar a…» (con confirmación), y debajo los riesgos. Tu equipo: solo lo que pide atención y cómo va mañana. Seguimiento: el piloto y las novedades por tipo.', 'Las herramientas (Qué hacer ahora, Revisión de la mañana, Copiar resumen…) están todas en el menú lateral.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
@@ -17,14 +17,12 @@ const ANTERIORES = [
   'Ficha con hilo, motivo, material, caducidad, contacto e historial de la sede',
   'Actuar en ATGO: comentar, cambiar estado, asignar técnico y fecha de visita',
   'Sin asignar y buzón, con técnico recomendado y asignación masiva',
-  'Planificación de la semana con arrastrar y soltar, y detalle de cada día',
-  'Mapa de rutas por técnico',
   'Perfiles DSP1–DSP5 y COORD con su lista matriz de técnicos',
   'Filtro por DSP y resumen por DSP para COORD',
   'Duración de las visitas leída del hilo',
-  'WhatsApp con plantillas y envío de todas las rutas',
+  'WhatsApp con plantillas desde la ficha',
   'Copia en OneDrive, informe semanal y exportar a Excel',
-  'Festivos, «Rellenar el día», «Mis cambios» y aviso de visitas sin cerrar',
+  'Festivos, «Mis cambios» y aviso de visitas sin cerrar',
   'Nómina de técnicos con altas, zona/DSP y bajas',
   'Colores, tamaños y modo accesible',
   'Incidencias agrupadas por estado, con visita y caducidad junto al Nº',
@@ -32,7 +30,6 @@ const ANTERIORES = [
   'Asignación en bloque de 4 en 4 con una sola recarga',
   'Panel de CONTROL para COORD con informes en Excel',
   'Vacaciones y bajas de técnicos fuera de los paneles',
-  'Planificación con zonas plegables y días más visibles',
   'Mapa al momento con las direcciones situadas en segundo plano',
   'Extensión para Chrome y Edge que sincroniza ATGO sola',
   'Actualización silenciosa y sincronización cada 2 minutos',
@@ -43,7 +40,7 @@ const ANTERIORES = [
   'Extensión: guardián de la pestaña de ATGO e inicio de sesión automático',
   'Conflictos sede-técnicos en Mi día',
   'Revisión de la mañana',
-  'Qué hacer ahora, Propuesta del día y Mañana listo',
+  'Qué hacer ahora y Mañana listo',
   'Nueva incidencia: alta de tickets en ATGO',
   'Sincronización con ATGO firmada que se actualiza sola',
   'Nueva incidencia: Sede y Proyecto solo con lo del cliente',
@@ -65,9 +62,10 @@ const ANTERIORES = [
   'Menú lateral con solo iconos, Técnicos renovado y piloto en modo sombra',
   'Recomendación por cercanía: primero el técnico con otra visita a menos de 25 km en 7 días, y para ese día',
   'Mi día a pantalla completa',
-  'Sin asignar › Asignadas: a quién y para qué día fue lo que sale de PENDIENTE ASIGNAR'
+  'Sin asignar › Asignadas: a quién y para qué día fue lo que sale de PENDIENTE ASIGNAR',
+  'Mi día como mesa de trabajo: cifras del día, Ahora, Tu equipo y Seguimiento'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.50.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.51.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
@@ -394,7 +392,7 @@ function aplicarApariencia() {
 }
 // ---- Diseño nuevo (prueba): menú lateral, tonos claros y Mi día en dos columnas. Todo cuelga de html.dn (styles.css) ----
 // Activarlo mueve las pestañas de la cabecera al menú lateral; desactivarlo las devuelve.
-const DN_TABS = { tabCtl: 'alerta', tabDia: 'casa', tabSin: 'bandeja', tabInc: 'lista', tabSem: 'calendario' };
+const DN_TABS = { tabCtl: 'alerta', tabDia: 'casa', tabSin: 'bandeja', tabInc: 'lista', tabAlm: 'caja' };
 function disenoNuevo(on) {
   const h = document.documentElement, tabs = document.querySelector('.tabs');
   h.classList.toggle('dn', on);
@@ -402,10 +400,10 @@ function disenoNuevo(on) {
   const modo = ['auto', 'texto'].includes(tecCfg.menuLateral) ? tecCfg.menuLateral : 'iconos';
   h.classList.toggle('dn-mini', on && modo !== 'texto'); h.classList.toggle('dn-auto', on && modo === 'auto');
   let side = document.getElementById('dnSide');
-  if (!on) { if (side) { document.querySelector('header').prepend(tabs); side.remove(); } return; }
+  if (!on) { if (side) { tabs.appendChild(document.getElementById('tabAlm')); document.querySelector('header').prepend(tabs); side.remove(); } return; }
   if (!side) {
     side = document.createElement('aside'); side.id = 'dnSide'; side.className = 'dn-side'; side.setAttribute('aria-label', 'Menú');
-    side.innerHTML = `<div class="dn-marca"><span class="dn-logo">D</span><b class="dn-txt">Despacho</b><button class="dn-fijar" id="dnFijar" onclick="dnFijar()"></button></div><div class="dn-g">Trabajo</div><div class="dn-tabs"></div><div class="dn-g">Herramientas</div><nav class="dn-herr" id="dnHerr" aria-label="Herramientas del día"></nav><div class="dn-pie" id="dnPie"></div>`;
+    side.innerHTML = `<div class="dn-marca"><span class="dn-logo">D</span><b class="dn-txt">Despacho</b><button class="dn-fijar" id="dnFijar" onclick="dnFijar()"></button></div><div class="dn-g">Trabajo</div><div class="dn-tabs"></div><div class="dn-g">Almacén</div><div class="dn-alm"></div><div class="dn-g">Herramientas</div><nav class="dn-herr" id="dnHerr" aria-label="Herramientas del día"></nav><div class="dn-pie" id="dnPie"></div>`;
     document.body.prepend(side);
     // «Al pasar el ratón»: se abre tras medio segundo encima (no al cruzarlo de paso) y se cierra al salir
     let t = null;
@@ -414,6 +412,7 @@ function disenoNuevo(on) {
     side.addEventListener('focusin', e => { if (h.classList.contains('dn-auto') && e.target.matches(':focus-visible')) side.classList.add('abierto'); });
     side.addEventListener('focusout', () => setTimeout(() => { if (!side.contains(document.activeElement) && !side.matches(':hover')) side.classList.remove('abierto'); }, 0));
     side.querySelector('.dn-tabs').appendChild(tabs);
+    side.querySelector('.dn-alm').appendChild(document.getElementById('tabAlm'));   // grupo propio en el menú
     Object.entries(DN_TABS).forEach(([id, i]) => {
       const b = document.getElementById(id); if (!b || b.querySelector('.dn-ico')) return;
       [...b.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).forEach(n => { const t = document.createElement('span'); t.className = 'dn-txt'; n.replaceWith(t); t.appendChild(n); });   // el texto se oculta con solo iconos
@@ -432,7 +431,12 @@ function dnMenu() {
   const pie = document.getElementById('dnPie'), ok = source === 'atgo' && rows.length;
   const ru = rows.length ? rutaHoy().filter(x => TECNICOS.includes(cleanInitials(x.op))) : [];
   const hechas = ru.filter(x => x.st === 'd' || x.st === 't').length;
-  pie.innerHTML = `<div class="dn-est${ok ? ' ok' : ''}" title="La pestaña de ATGO de este equipo: de ella salen los datos de Despacho"><i></i><span class="dn-txt">${ok ? 'ATGO conectado' : rows.length ? 'Datos de Excel' : 'Sin datos de ATGO'}</span></div>${srvPildora()}${ru.length ? `<div class="dn-vis" title="Visitas de hoy: ${hechas} de ${ru.length}"><span class="dn-txt">Visitas de hoy</span><b>${hechas}<span class="dn-txt"> de ${ru.length}</span></b><span class="dn-bar"><i style="width:${Math.round(hechas * 100 / ru.length)}%"></i></span></div>` : ''}<div class="dn-ver">Despacho ${esc(APP_VERSION)}</div>`;
+  pie.innerHTML = `<div class="dn-est${ok ? ' ok' : ''}" title="La pestaña de ATGO de este equipo: de ella salen los datos de Despacho"><i></i><span class="dn-txt">${ok ? 'ATGO conectado' : rows.length ? 'Datos de Excel' : 'Sin datos de ATGO'}</span></div>${srvPildora()}${ru.length ? `<div class="dn-vis" title="Visitas de hoy: ${hechas} de ${ru.length}"><span class="dn-txt">Visitas de hoy</span><b>${hechas}<span class="dn-txt"> de ${ru.length}</span></b><span class="dn-bar"><i style="width:${Math.round(hechas * 100 / ru.length)}%"></i></span></div>` : ''}${misCambiosPie()}<div class="dn-ver">Despacho ${esc(APP_VERSION)}</div>`;
+}
+// «Mis cambios» discreto al pie del menú: solo llama la atención si algún cambio de hoy falló
+function misCambiosPie() {
+  const c = misCambios('hoy'), mal = c.filter(e => !e.ok).length;
+  return `<button class="dn-camb${mal ? ' mal' : ''}" onclick="abrirMisCambios('hoy')" title="Mis cambios en ATGO de hoy${mal ? ': ' + plural(mal, 'fallo') : ''}"><span class="dn-ico" aria-hidden="true">${ico('historial')}</span><span class="dn-txt">Mis cambios${c.length ? ' · ' + c.length : ''}${mal ? ' · ' + mal + ' ✕' : ''}</span></button>`;
 }
 function dnFijar() { tecCfg.menuLateral = tecCfg.menuLateral === 'texto' ? 'iconos' : 'texto'; saveTec(); disenoNuevo(true); if (document.activeElement) document.activeElement.blur(); }
 function setPref(k, v) { tecCfg[k] = v; if (k === 'densidad') delete tecCfg.densa; saveTec(); aplicarApariencia(); renderCfg(); }
@@ -529,7 +533,7 @@ function renderCfg() {
     const ck = (k, l) => cfgIt(l, '', cfgSw(avisos[k], `avisos['${k}']=this.checked;lsSet(AVI_KEY,avisos)`, l));
     const win = avisos.on && perm === 'granted'
       ? cfgIt('Avisos de Windows', 'Te avisa aunque estés en otra ventana. Necesita la pestaña de ATGO abierta.', '<button class="btn sm" onclick="notificarPrueba()">Probar</button>' + cfgSw(true, 'avisos.on=false;lsSet(AVI_KEY,avisos);renderCfg()', 'Avisos de Windows')) +
-        ck('miNombre', 'Tickets nuevos o reasignados a mi nombre') + ck('escalado', 'Escalados a TIER1') + ck('ruta', 'Cambios en las rutas de mañana') + ck('material', 'PTE. MOVER MATERIAL y su vuelta a PRESENCIAL') +
+        ck('miNombre', 'Tickets nuevos o reasignados a mi nombre') + ck('escalado', 'Escalados a TIER1') + ck('ruta', 'Cambios en las visitas de mañana') + ck('material', 'PTE. MOVER MATERIAL y su vuelta a PRESENCIAL') +
         ck('sla', 'Caducidad en menos de ' + SLA_AVISO_HORAS + ' h') + ck('sinAsignar', 'Nuevos sin asignar en mi zona') + ck('comentarios', 'Comentarios de técnicos en el hilo') + ck('nuevos', 'Cualquier ticket nuevo')
       : perm === 'denied' ? cfgIt('Avisos de Windows', 'Windows tiene bloqueados los avisos de esta app. Actívalos en el candado de la barra de direcciones › Notificaciones.', '')
       : cfgIt('Avisos de Windows', 'Te avisa aunque estés en otra ventana. Necesita la pestaña de ATGO abierta.', cfgSw(false, 'this.checked=false;activarAvisos()', 'Avisos de Windows'));
@@ -559,21 +563,22 @@ function renderCfg() {
     const y = new Date().getFullYear(), hoy = isoHoy();
     const prox = [...festivosNacionales(y), ...festivosNacionales(y + 1)].filter(x => x[0] >= hoy).slice(0, 4);
     const loc = (tecCfg.festivos || []).slice().sort((a, b) => a.f < b.f ? -1 : 1);
-    h = cfgCard('Añadir', cfgPad(`<p class="cfg-nota">Los de todas las zonas cuentan para el «próximo laborable»; los de una zona marcan sus casillas en Planificación. Próximos nacionales: ${esc(prox.map(x => x[1] + ' ' + x[0].slice(8) + '/' + x[0].slice(5, 7)).join(', '))}.</p>
-        <div class="fes-add"><input type="date" id="fesF" aria-label="Fecha"><select id="fesZ" aria-label="Zona"><option value="">Todas las zonas</option>${ZONAS_BASE.filter(z => !z.dispatcher).map(z => `<option>${esc(z.nombre)}</option>`).join('')}</select><input id="fesN" placeholder="Nombre (opcional)"><button class="btn sm pri" onclick="event.stopPropagation();anadirFestivo()">Añadir</button></div>`)) +
-      cfgCard('Tus festivos', loc.length ? `<ul class="fes-l">${loc.map(x => `<li${x.f < hoy ? ' class="pasado"' : ''}><span class="mono">${esc(x.f.split('-').reverse().join('/'))}</span><b>${esc(x.n || 'Festivo')}</b><small>${esc(x.z || 'Todas las zonas')}</small><button class="iconbtn sm" onclick="event.stopPropagation();quitarFestivo('${x.f}','${jsq(x.z || '')}')" aria-label="Quitar">×</button></li>`).join('')}</ul>` : cfgPad('<p class="cfg-nota">Aún no has añadido festivos locales.</p>'));
+    h = cfgCard('Añadir', cfgPad(`<p class="cfg-nota">Cuentan para el «próximo laborable» (Mañana listo, avisos y recomendaciones). Próximos nacionales: ${esc(prox.map(x => x[1] + ' ' + x[0].slice(8) + '/' + x[0].slice(5, 7)).join(', '))}.</p>
+        <div class="fes-add"><input type="date" id="fesF" aria-label="Fecha"><input id="fesN" placeholder="Nombre (opcional)"><button class="btn sm pri" onclick="event.stopPropagation();anadirFestivo()">Añadir</button></div>`)) +
+      cfgCard('Tus festivos', loc.length ? `<ul class="fes-l">${loc.map(x => `<li${x.f < hoy ? ' class="pasado"' : ''}><span class="mono">${esc(x.f.split('-').reverse().join('/'))}</span><b>${esc(x.n || 'Festivo')}</b>${x.z ? `<small>Solo ${esc(x.z)}: ya no se usa</small>` : ''}<button class="iconbtn sm" onclick="event.stopPropagation();quitarFestivo('${x.f}','${jsq(x.z || '')}')" aria-label="Quitar">×</button></li>`).join('')}</ul>` : cfgPad('<p class="cfg-nota">Aún no has añadido festivos locales.</p>'));
   } else if (cfgTab === 'wa') {
     h = cfgCard('Desde la ficha › Actuar', cfgPad(`<p class="cfg-nota">Campos: {nombre} {num} {sede} {fecha} {hora} {cliente} {direccion}</p>
         ${Object.keys(WA_PLANT_DEF).map(t => `<label class="cfg-ta"><span>${esc(WA_PLANT_LAB[t])}</span><textarea rows="2" onchange="tecCfg.waPlant={...(tecCfg.waPlant||{}),'${t}':this.value.trim()};saveTec()">${esc(waPlant(t))}</textarea></label>`).join('')}
         <label class="cfg-ta"><span>Confirmar visita a la tienda</span><small class="cfg-nota">{tecnico} {fecha} {franja} {sede} {num} {cliente} {direccion}</small><textarea rows="5" onchange="tecCfg.confirmaTpl=this.value.trim();saveTec()">${esc(confirmaPlant())}</textarea></label>
         <div class="acts"><button class="btn sm ghost" onclick="tecCfg.waPlant={};saveTec();renderCfg()">Restaurar textos</button></div>`)) +
-      '<p class="cfg-nota">El mensaje de la ruta se cambia en Planificación › día › «Técnicos y mensaje».</p>';
+      cfgCard('Teléfonos de los técnicos', cfgPad(`<p class="cfg-nota">Con teléfono, WhatsApp abre directamente el chat del técnico; sin él, eliges el contacto. Se guardan en este equipo y en la copia de seguridad.</p>
+        <div class="phones">${TECNICOS.map(op => `<label><b>${esc(op)}</b><input inputmode="tel" placeholder="600 000 000" value="${esc(tecCfg.tel[op] || '')}" onchange="tecCfg.tel['${jsq(op)}']=this.value.trim();saveTec()"></label>`).join('')}</div>
+        <label class="fl">Abrir en<select onchange="tecCfg.modo=this.value;saveTec()"><option value="app"${tecCfg.modo === 'app' ? ' selected' : ''}>WhatsApp de escritorio</option><option value="web"${tecCfg.modo === 'web' ? ' selected' : ''}>WhatsApp Web</option></select></label>`));
   } else {
     const comodines = Object.entries(poolOpsDesc).filter(([op]) => !zonaComodin(op));
     h = cfgCard('Copias de seguridad', cfgIt('Copia automática en OneDrive', '', '', 'col') + cfgPad(odCfgHtml()) +
         cfgIt('Copia manual', 'Notas, teléfonos, nómina y perfiles, filtros, preferencias, cerradas e informes.', '<button class="btn sm" onclick="exportBackup()">Exportar</button><button class="btn sm" onclick="document.getElementById(\'backupInput\').click()">Restaurar</button>')) +
-      cfgCard('Exportar a Excel', cfgIt('Incidencias', '', '<button class="btn sm" onclick="exportarExcel(\'inc\')">Exportar</button>') +
-        cfgIt('Planificación de la semana', '', '<button class="btn sm" onclick="exportarExcel(\'sem\')">Exportar</button>') +
+      cfgCard('Exportar a Excel', cfgIt('Incidencias', '', '<button class="btn sm" onclick="exportarExcel()">Exportar</button>') +
         cfgIt('Informe semanal', '', '<button class="btn sm" onclick="abrirInforme()">Abrir</button>')) +
       cfgCard('Este equipo', cfgIt('Datos cargados', `${esc(document.getElementById('fileStatus').textContent)} · ${Math.round(espacioUsado() / 1024)} KB guardados (límite ~5 MB; lo antiguo se limpia solo).`, `${rows.length ? '<button class="btn sm ghost" onclick="quitarDatos()">Quitar datos</button>' : ''}<button class="btn sm ghost" onclick="liberarEspacio();renderCfg();toast(\'Espacio liberado\')">Liberar espacio</button>`) +
         cfgIt('Diagnóstico', `Versión ${esc(APP_VERSION)} · ${diagLista().length} error${diagLista().length === 1 ? ' registrado' : 'es registrados'}.`, `<button class="btn sm" onclick="copiarDiagnostico()">Copiar</button>${diagLista().length ? '<button class="btn sm ghost" onclick="lsSet(DIAG_KEY,[]);renderCfg()">Vaciar</button>' : ''}`)) +
@@ -766,7 +771,7 @@ document.addEventListener('click', e => { const m = document.getElementById('cfg
 
 // ---- Festivos locales (Ajustes › Festivos) ----
 function anadirFestivo() {
-  const f = document.getElementById('fesF').value, z = document.getElementById('fesZ').value, n = document.getElementById('fesN').value.trim();
+  const f = document.getElementById('fesF').value, z = '', n = document.getElementById('fesN').value.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { toast('Elige la fecha'); return; }
   const l = (tecCfg.festivos || []).filter(x => !(x.f === f && (x.z || '') === z));
   l.push({ f, z, n }); tecCfg.festivos = l; saveTec(); renderCfg(); refreshVisible();
@@ -815,6 +820,7 @@ const MIGRACIONES = [
   () => saveTec(),   // 2: separa datos de técnicos (teléfonos, GLS) y preferencias en dos claves
   () => ['dispatcher_plantillas_v2', 'dispatcher_clientes_v1', 'dispatcher_recordatorios_v1', 'dispatcher_rutina_v1', 'dispatcher_tpl_cliente'].forEach(k => { lsQuita(k); }),   // 3: datos de funciones retiradas
   () => lsQuita('dispatcher_alta_sedes_v1'),   // 4: sedes guardadas que podían mezclar clientes
+  () => { ['dispatcher_envios_v1', 'dispatcher_correos_v1'].forEach(k => lsQuita(k)); eventos = eventos.filter(e => e.tipo !== 'ruta'); lsSet(EVT_KEY, eventos); },   // 5: sin Planificación (rutas por WhatsApp y correos del día)
 ];
 (function migrar() {
   let v = Number(lsTexto(DATOS_VER_KEY)) || 0;
@@ -839,7 +845,7 @@ function abrirAsistente(paso) {
 function finAsistente() { lsPonTexto(BIENV_KEY, '1'); cerrarModal(); }
 
 // ---- Atajos de teclado ----
-const ATAJOS = [['1 – 4', 'Mi día · Sin asignar · Incidencias · Planificación'], ['J / K', 'Bajar / subir por los tickets'], ['Enter', 'Abrir la ficha del ticket marcado'], ['A', 'Asignar o planificar (ficha › Actuar)'], ['C', 'Comentar en el hilo (ficha › Actuar)'], ['Ctrl + K  o  /', 'Buscar ticket o acción (→ para ver acciones)'], ['Clic derecho', 'Menú rápido sobre un ticket'], ['Esc', 'Cerrar'], ['?', 'Esta chuleta']];
+const ATAJOS = [['1 – 4', 'Mi día · Sin asignar · Incidencias · Almacén'], ['J / K', 'Bajar / subir por los tickets'], ['Enter', 'Abrir la ficha del ticket marcado'], ['A', 'Asignar o planificar (ficha › Actuar)'], ['C', 'Comentar en el hilo (ficha › Actuar)'], ['Ctrl + K  o  /', 'Buscar ticket o acción (→ para ver acciones)'], ['Clic derecho', 'Menú rápido sobre un ticket'], ['Esc', 'Cerrar'], ['?', 'Esta chuleta']];
 function abrirAtajos() {
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="md-box md-nov"><div class="dw-head"><div class="dw-num" style="color:var(--ink)">Atajos de teclado</div><button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
@@ -847,7 +853,7 @@ function abrirAtajos() {
   m.hidden = false;
 }
 let kbSel = null;
-function kbFilas() { const v = ['viewDia', 'viewSin', 'viewInc', 'viewSem', 'viewMan'].map(id => document.getElementById(id)).find(d => d && d.style.display !== 'none'); return v ? [...v.querySelectorAll('[data-key]')].filter(el => el.offsetParent) : []; }
+function kbFilas() { const v = ['viewDia', 'viewSin', 'viewInc', 'viewAlm'].map(id => document.getElementById(id)).find(d => d && d.style.display !== 'none'); return v ? [...v.querySelectorAll('[data-key]')].filter(el => el.offsetParent) : []; }
 function kbMover(d) {
   const l = kbFilas(); if (!l.length) return;
   let i = l.indexOf(kbSel); i = i < 0 ? (d > 0 ? 0 : l.length - 1) : Math.max(0, Math.min(l.length - 1, i + d));
@@ -866,7 +872,7 @@ document.addEventListener('keydown', e => {
   const ficha = !document.getElementById('drawer').hidden;
   const k = e.key;
   if (k === '?') { e.preventDefault(); abrirAtajos(); return; }
-  if (!ficha && /^[1-4]$/.test(k)) { e.preventDefault(); showTab((esCoord() ? ['ctl', 'inc', 'sem', 'sem'] : ['dia', 'sin', 'inc', 'sem'])[+k - 1]); kbSel = null; return; }
+  if (!ficha && /^[1-4]$/.test(k)) { e.preventDefault(); showTab((esCoord() ? ['ctl', 'inc', 'alm', 'alm'] : ['dia', 'sin', 'inc', 'alm'])[+k - 1]); kbSel = null; return; }
   if (!ficha && (k === 'j' || k === 'J')) { e.preventDefault(); kbMover(1); return; }
   if (!ficha && (k === 'k' || k === 'K')) { e.preventDefault(); kbMover(-1); return; }
   if (!ficha && k === 'Enter' && kbSel && document.body.contains(kbSel)) { e.preventDefault(); openTicket(kbSel.dataset.key); return; }
@@ -925,7 +931,7 @@ function misCambios(rango) {
 function abrirMisCambios(rango) {
   if (rango) misCambiosRango = rango;
   const l = misCambios(), mal = l.filter(e => !e.ok).length;
-  const ACC = { comentario: 'Comentario', estado: 'Estado', asignar: 'Planificación', alta: 'Nueva incidencia' };
+  const ACC = { comentario: 'Comentario', estado: 'Estado', asignar: 'Asignación', alta: 'Nueva incidencia' };
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="md-box md-camb"><div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Mis cambios en ATGO</div>
       <div class="dw-sub">${l.length ? `${plural(l.length, 'cambio')} · ${l.length - mal} comprobado${l.length - mal === 1 ? '' : 's'}${mal ? ` · <b style="color:#d9614f">${mal} sin aplicar</b>` : ''}` : 'Ninguno'}</div></div>
@@ -1111,21 +1117,12 @@ function revisarAvisosDia() {
 setInterval(() => { try { revisarAvisosDia(); } catch (e) { diagLog('Avisos del día: ' + e.message); } try { revisarOlvidadas(); } catch (e) { diagLog('Olvidadas: ' + e.message); } }, 60000);
 
 // ---- Exportar a Excel ----
-async function exportarExcel(que) {
+async function exportarExcel() {
   try { await cargarXLSX(); } catch (e) { toast('No se pudo cargar el módulo de Excel (sin conexión)'); return; }
-  let datos, nombre;
-  if (que === 'sem') {
-    const dias = diasSemana();
-    datos = rows.filter(r => esPresencial(r) && dias.some(d => ddmmyyyy(d) === r.fVisita)).sort((a, b) => (parseEs(a.fVisita) - parseEs(b.fVisita)) || opIndex(a.operario) - opIndex(b.operario) || horaMin(a.desdeHora) - horaMin(b.desdeHora))
-      .map(r => ({ Fecha: r.fVisita, Desde: r.desdeHora, Hasta: r.hastaHora, Técnico: r.operario, Zona: zonaDe(r.operario), 'Nº': r.num, Sede: r.descSede, Cliente: r.descCliente, Dirección: r.domicilio, Tipo: r.tipo, Duración: estimarMin(r) ? fmtMin(estimarMin(r)) : '' }));
-    nombre = 'planificacion';
-  } else {
-    datos = filteredRows().sort((a, b) => opIndex(a.operario) - opIndex(b.operario)).map(r => {
-      const c = caducidad(r);
-      return { 'Nº': r.num, Estado: r.estado, Técnico: r.operario, Zona: zonaDe(r.operario), Visita: r.fVisita, Desde: r.desdeHora, Hasta: r.hastaHora, Sede: r.descSede, Cliente: r.descCliente, Dirección: r.domicilio, Tipo: r.tipo, Referencia: r.referencia, Caducidad: c ? new Date(c.ts).toLocaleString('es-ES') : '', Motivo: motivoTexto(tkey(r)).slice(0, 300), Enlace: r.url || ATGO_URL + tkey(r) };
-    });
-    nombre = 'incidencias';
-  }
+  const nombre = 'incidencias', datos = filteredRows().sort((a, b) => opIndex(a.operario) - opIndex(b.operario)).map(r => {
+    const c = caducidad(r);
+    return { 'Nº': r.num, Estado: r.estado, Técnico: r.operario, Zona: zonaDe(r.operario), Visita: r.fVisita, Desde: r.desdeHora, Hasta: r.hastaHora, Sede: r.descSede, Cliente: r.descCliente, Dirección: r.domicilio, Tipo: r.tipo, Referencia: r.referencia, Caducidad: c ? new Date(c.ts).toLocaleString('es-ES') : '', Motivo: motivoTexto(tkey(r)).slice(0, 300), Enlace: r.url || ATGO_URL + tkey(r) };
+  });
   if (!datos.length) { toast('No hay datos que exportar'); return; }
   const ws = XLSX.utils.json_to_sheet(datos), wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, nombre);

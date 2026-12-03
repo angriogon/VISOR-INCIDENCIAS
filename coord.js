@@ -1,7 +1,7 @@
 // ===== Modo COORD: panel de CONTROL =====
 // El coordinador controla, no gestiona: qué hay sin asignar, qué ha caducado, qué caduca hoy y qué va en ruta hoy,
 // de todos los DSP, con filtros por DSP y cliente y un Excel de cada lista (o de todo).
-// Solo se ve con el perfil COORD (pestaña CONTROL). Se puede reasignar desde la ficha, Incidencias o Planificación.
+// Solo se ve con el perfil COORD (pestaña CONTROL). Se puede reasignar desde la ficha o Incidencias.
 // Usa utilidades de los demás archivos solo en tiempo de llamada.
 
 const CTL_VISTAS = [['pres', 'Presencial'], ['cad', 'Caducadas'], ['hoy', 'Caducan hoy'], ['pron', 'Caducarán'], ['esta', 'Estancadas'], ['ruta', 'En ruta hoy'], ['todas', 'Todas']];
@@ -180,7 +180,7 @@ function renderControl() {
         ${lista}
       </section>
     </div>
-    <div class="ctl-pie">Pulsa una incidencia para ver su ficha (desde ahí se puede reasignar). Para mover varias, usa Planificación.</div>`;
+    <div class="ctl-pie">Pulsa una incidencia para ver su ficha (desde ahí se puede reasignar). Para mover varias, selecciónalas en Incidencias.</div>`;
 }
 
 // ---- Excel ----

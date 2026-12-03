@@ -263,7 +263,7 @@ function asignarHtml(key, r, pend) {
   // con los recomendados de su zona primero. Si el actual es un comodín "PENDIENTE ASIGNAR", sale como primera opción.
   const rec = recomendar(r, nextWorkday()) || [];
   const actual = cleanInitials(r.operario);
-  const opciones = opcionesTecnico(rec, actual, TODOS_OPS.includes(actual) ? false : `Sin técnico (${actual || '—'})`);
+  const opciones = opcionesTecnico(rec, actual, TODOS_OPS.includes(actual) ? false : `Sin técnico (${actual || '—'})`, almOpsCon(r));
   const ult = edicionesDe(key).find(e => e.accion === 'asignar');
   const sug = sugerirTecnico(r, nextWorkday()), best = sug && sug.lista[0] && sug.lista[0].op !== actual ? sug.lista[0].op : '';
   return `<div class="ed-asig">

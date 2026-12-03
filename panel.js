@@ -1,6 +1,6 @@
-// ===== Panel: sin asignar y buzón, vigilancia de la sincronización, Vista Semana (arrastrar y soltar,
-// planificación en bloque), replanificar vencidas, respuestas rápidas, carga en horas, línea de tiempo,
-// conflictos, reincidencias, mapa, avisos de comentarios y secciones plegables de Mi día.
+// ===== Panel: sin asignar y buzón, vigilancia de la sincronización, asignación en bloque, respuestas rápidas,
+// carga en horas, línea de tiempo, conflictos, reincidencias, coordenadas (Nominatim), avisos de comentarios
+// y secciones plegables de Mi día.
 // Usa utilidades de app.js, dia.js, herramientas.js y edicion.js solo en tiempo de llamada.
 
 const BUZON_KEY = 'dispatcher_buzon_v1', POOLV_KEY = 'dispatcher_pool_vistos_v1', DUR_KEY = 'dispatcher_duraciones_v1';
@@ -217,12 +217,13 @@ function completarSelect(sel) {
   const k = sel.dataset.k, r = ticketDe(k); if (!r) return;
   const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
   const rec = recomendar(r, hoy) || [], v = sel.value;
-  sel.innerHTML = opcionesTecnico(rec, v, !rec.length); sel.value = v; sel.dataset.lleno = '1';
+  sel.innerHTML = opcionesTecnico(rec, v, !rec.length, almOpsCon(r)); sel.value = v; sel.dataset.lleno = '1';
 }
-function opcionesTecnico(rec, elegido, vacia) {
-  rec = rec || [];
+// conMat: técnicos con material compatible en su almacén (almOpsCon, almacen.js)
+function opcionesTecnico(rec, elegido, vacia, conMat) {
+  rec = rec || []; conMat = conMat || new Set();
   const recOp = Object.fromEntries(rec.map((x, i) => [x.op, { ...x, i }]));
-  const lab = op => { const x = recOp[op]; return x ? `${x.i === 0 ? '★ ' : ''}${op} · ${x.sede ? 'misma sede' : x.cerca ? cercaTexto(x.cerca) : x.carga ? plural(x.carga, 'visita') : 'libre'}${x.apoyo ? ' · apoyo' : ''}${recExtra(x)}` : op; };
+  const lab = op => { const x = recOp[op]; return x ? `${x.i === 0 ? '★ ' : ''}${op} · ${x.sede ? 'misma sede' : x.cerca ? cercaTexto(x.cerca) : x.carga ? plural(x.carga, 'visita') : 'libre'}${x.apoyo ? ' · apoyo' : ''}${recExtra(x)}${conMat.has(op) ? ' · tiene material' : ''}` : op + (conMat.has(op) ? ' · tiene material' : ''); };
   const vistos = new Set();
   const grupo = (titulo, ops) => {
     const l = ops.filter(op => !vistos.has(op) && (!noDisponible(op) || op === elegido)); l.forEach(op => vistos.add(op));   // los de baja o de vacaciones no se proponen
@@ -263,7 +264,7 @@ function sinFila(r, enBuzon) {
     <span class="sa-num"><input type="checkbox" class="sa-ck" id="sa-ck-${esc(k)}" ${e.on ? 'checked' : ''} onchange="if(this.checked&&!document.getElementById('sa-op-${jsq(k)}').value){this.checked=false;toast('Elige primero el técnico');return}sinSet('${jsq(k)}','on',this.checked);this.closest('.sa-row').classList.toggle('marcada',this.checked)" aria-label="Marcar para asignar">${numHtml(r)}</span>
     <span class="sa-zona${mia ? ' mia' : ''}">${esc(zonaPool(r))}</span>
     <span class="sa-tx"><b>${esc(r.descSede || '—')}</b> · ${esc(r.descCliente || '')} · ${esc(lugar)}${mot ? ` · <i>${esc(mot.slice(0, 90))}</i>` : ''}</span>
-    <span class="sa-badges">${olvidoBadge(r)}${cadBadge(r)}${reincBadge(r)}</span>
+    <span class="sa-badges">${almSinHtml(r)}${olvidoBadge(r)}${cadBadge(r)}${reincBadge(r)}</span>
     <span class="sa-act">${act ? esc(cuando(act)) : ''}</span>
     <span class="sa-acc">${sedeSugerirHtml(r, k)}<select id="sa-op-${esc(k)}" data-k="${esc(k)}" onfocus="completarSelect(this)" onmousedown="completarSelect(this)" onchange="sinSet('${jsq(k)}','op',this.value)" title="Cualquier técnico de cualquier perfil. Primero los recomendados de su zona (misma sede o menos visitas hoy)">${opcionesCortas(rec, e.op || '', !rec.length)}</select>
       <input type="date" id="sa-f-${esc(k)}" value="${esc(e.f || '')}" onchange="sinSet('${jsq(k)}','f',this.value)" title="Fecha de visita (opcional)">
@@ -358,13 +359,12 @@ async function asignarSin(key) {
   const res = await asignarLote([{ key, codOpe: op, ...(f ? { fechaVisita: f } : {}) }], 'Asignar en ATGO');
   if (res && res.okKeys.length) quitarDeSinAsignar(res.okKeys);
 }
-// Tras asignar (desde Sin asignar o arrastrando en Planificación) desaparece al momento, sin esperar a ATGO
+// Tras asignar (desde Sin asignar o la ficha) desaparece al momento, sin esperar a ATGO
 function quitarDeSinAsignar(keys) {
   const ok = new Set(keys); if (!ok.size) return;
   poolRows = poolRows.filter(x => !ok.has(tkey(x))); ok.forEach(k => delete sinElec[k]);
   updateSinBadge();
   if (document.getElementById('viewSin').style.display !== 'none') renderSin();
-  if (document.getElementById('viewSem').style.display !== 'none') renderSemana();
 }
 
 // ===== Sin asignar olvidadas: de tu zona y con más de X horas sin técnico (aviso en ajustes.js) =====
@@ -607,7 +607,7 @@ function reincBadge(r) {
   return `<span class="reinc" title="${esc(t)}">${ico('repetir')} ${esc(x.eq)}</span>`;
 }
 
-// ===== Planificación en bloque (secuencial: cada uno se guarda y se comprueba por separado) =====
+// ===== Asignación en bloque (secuencial: cada uno se guarda y se comprueba por separado) =====
 let loteEnCurso = false;
 const LOTE_MAX = 200;   // lo mismo que acepta atgo-sync.js en un mensaje
 async function asignarLote(items, titulo) {
@@ -644,161 +644,11 @@ async function asignarLote(items, titulo) {
     if (res && res.sinAtgo && i < items.length - 1) { items.slice(i + 1).forEach(x => mal.push((((ticketDe(x.key) || {}).num) || x.key) + ': no se intentó (' + res.error + ')')); break; }
   }
   loteEnCurso = false;
-  seleccion.clear();
   if (enLote) toast(`${bien}/${items.length} guardados en ATGO${mal.length ? ' · fallaron ' + mal.length : ''}`);
   if (mal.length) confirmar(`<b>No se guardaron ${mal.length}</b><ul>${mal.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${mal.some(x => /sesi[oó]n|pestaña de ATGO|no ha respondido/i.test(x)) ? '<p class="hint">Si ATGO funciona con normalidad, cierra las pestañas de ATGO antiguas o pulsa <button class="btn sm" onclick="cerrarModal();forzarAtgo()">Forzar reconexión</button> y repítelo.</p>' : ''}`, 'Entendido');
-  refreshVisible(); if (document.getElementById('viewSem').style.display !== 'none') renderSemana();
+  refreshVisible();
   return { bien, okKeys, mal };
 }
-
-// ===== Replanificar visitas vencidas =====
-function propuestaVencida(r) {
-  const s = sugerirTecnico(r, nextWorkday()); if (!s || !s.lista.length) return null;
-  return { key: tkey(r), codOpe: s.lista[0].op, fechaVisita: isoHoy(nextWorkday()) };
-}
-function replanificarVencidas() {
-  const items = sinPlanificar().vencidas.map(propuestaVencida).filter(Boolean);
-  if (!items.length) { toast('No hay visitas vencidas con propuesta'); return; }
-  asignarLote(items, 'Replanificar visitas vencidas al ' + diaLargo(nextWorkday()));
-}
-
-// ===== Vista Semana: carga por técnico y día, con arrastrar y soltar =====
-let semOff = 0, seleccion = new Set(), loteOp = '', loteDia = '';
-function diasSemana() {
-  const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + (d.getDay() % 6 ? 0 : 7) + semOff * 7);   // sábado y domingo: la semana que viene
-  return Array.from({ length: 5 }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return x; });
-}
-let semDet = null;   // casilla con el detalle abierto: "OP|yyyy-mm-dd"
-let semGrupos = { pool: true, sinF: true, venc: true };
-function semPendGrupos() {
-  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  const tec = rows.filter(r => esPresencial(r) && TECNICOS.includes(cleanInitials(r.operario)) && enZona(r) && enDsp(r.operario));
-  return [
-    { id: 'pool', titulo: 'Sin asignar', l: sinListas(true).mias.filter(r => !zonaSel || zonaPool(r) === zonaSel) },
-    { id: 'venc', titulo: 'Vencidas', l: tec.filter(r => r.fVisita && parseEs(r.fVisita) < hoy) },
-    { id: 'sinF', titulo: 'Sin fecha', l: tec.filter(r => !r.fVisita) }
-  ];
-}
-function nivelCarga(m, n) { return !m ? (n ? 'l1' : 'l0') : m > JORNADA_MIN ? 'l3' : m > JORNADA_MIN * 0.75 ? 'l2' : 'l1'; }
-// Zonas plegables en Planificación (se recuerda en pliegues con la clave «sem:ZONA»; por defecto, desplegadas)
-function semZonaPlegada(n) { return !!pliegues['sem:' + n]; }
-function semZona(n) { pliegues['sem:' + n] = !semZonaPlegada(n); lsSet(PLIEGUE_KEY, pliegues); renderSemana(); }
-function semZonasTodas(v) { zonasVisibles().forEach(z => { pliegues['sem:' + z.nombre] = v; }); lsSet(PLIEGUE_KEY, pliegues); semDet = null; renderSemana(); }
-function renderSemana() {
-  const root = document.getElementById('viewSem');
-  if (!rows.length && !poolRows.length) { root.innerHTML = `<div class="empty"><h2>Sin incidencias cargadas</h2><div>Abre ATGO (Ajustes › General › Abrir ATGO) y deja su pestaña abierta: la semana se llena sola.</div></div>`; return; }
-  if (!ZONAS_TEC.length) { root.innerHTML = `<div class="empty"><h2>El perfil ${esc(PERFIL)} no tiene técnicos</h2><div>Añádelos en Ajustes › Perfiles.</div></div>`; return; }
-  const dias = diasSemana(), act = puedePlanificar();
-  const zonas = zonasVisibles();
-  const grupos = semPendGrupos(), nPend = grupos.reduce((s, g) => s + g.l.length, 0), nVenc = grupos[1].l.length;
-  const fmtD = d => DIAS[d.getDay()].slice(0, 3) + ' ' + d.getDate();
-  const confDia = Object.fromEntries(dias.map(d => [isoHoy(d), conflictos(ddmmyyyy(d))]));
-  root.innerHTML = `<div class="sem-top">
-      <div class="daynav"><button class="iconbtn" onclick="semOff--;semDet=null;renderSemana()" aria-label="Semana anterior">◀</button>
-        <span class="day">${esc(dias[0].toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))} – ${esc(dias[4].toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))}</span>
-        <button class="iconbtn" onclick="semOff++;semDet=null;renderSemana()" aria-label="Semana siguiente">▶</button>
-        ${semOff ? '<button class="btn sm ghost" onclick="semOff=0;semDet=null;renderSemana()">Hoy</button>' : ''}</div>
-      ${dspChipsHtml('semDet=null;renderSemana()')}<div id="semChips"></div>
-      <div class="acts">${nVenc && act ? `<button class="btn sm" onclick="replanificarVencidas()" title="Técnico con menos carga de la zona y el próximo laborable">Replanificar ${nVenc} vencidas</button>` : ''}<button class="btn sm" onclick="abrirMapa(manDate)">Mapa</button></div>
-    </div>
-    ${act ? '' : '<div class="od-aviso">Para planificar desde aquí, abre ATGO (Ajustes › General) y espera a que conecte.</div>'}
-    <div class="sem">
-      <aside class="sem-pend">
-        <div class="sp-head">Por planificar <b>${nPend}</b></div>
-        ${grupos.map(g => g.l.length ? `<div class="sp-g">
-          <button class="sp-gh" onclick="semGrupos['${g.id}']=!semGrupos['${g.id}'];renderSemana()"><span class="pl-chev"${semGrupos[g.id] ? '' : ' style="transform:rotate(-90deg)"'}>▾</span>${esc(g.titulo)} <i>${g.l.length}</i></button>
-          ${semGrupos[g.id] ? g.l.map(r => `<div class="sp-it${seleccion.has(tkey(r)) ? ' sel' : ''}" draggable="true" data-drag="${esc(tkey(r))}" data-key="${esc(tkey(r))}" title="${esc([r.descSede, r.domicilio, motivoTexto(tkey(r))].filter(Boolean).join(' · '))}">
-              <input type="checkbox" ${seleccion.has(tkey(r)) ? 'checked' : ''} onclick="event.stopPropagation();selToggle('${jsq(tkey(r))}',this.checked)" aria-label="Seleccionar">
-              <b class="mono">${esc(String(r.num).slice(-5))}</b><span>${esc(r.descSede || r.domicilio || '—')}</span>
-              <em>${esc(g.id === 'pool' ? zonaPool(r).split('/')[0] : r.operario)}</em></div>`).join('') : ''}
-        </div>` : '').join('') || '<div class="dempty">Todo planificado.</div>'}
-        ${seleccion.size ? `<div class="sp-lote"><b>${plural(seleccion.size, 'seleccionado')}</b>
-          <div class="sp-lote-f"><select id="loteOp">${TECNICOS.filter(op => !zonaSel || zonaDe(op) === zonaSel).map(op => `<option${op === loteOp ? ' selected' : ''}>${op}</option>`).join('')}</select>
-          <select id="loteDia">${dias.map(d => `<option value="${isoHoy(d)}"${isoHoy(d) === loteDia ? ' selected' : ''}>${fmtD(d)}</option>`).join('')}</select></div>
-          <div class="acts"><button class="btn sm pri" onclick="loteOp=document.getElementById('loteOp').value;loteDia=document.getElementById('loteDia').value;asignarLote([...seleccion].map(k=>({key:k,codOpe:loteOp,fechaVisita:loteDia})),'Planificación en bloque')">Asignar</button>
-          <button class="btn sm ghost" onclick="seleccion.clear();renderSemana()">Cancelar</button></div></div>` : `<div class="sp-hint">Arrastra a un técnico y día, o marca varios.</div>`}
-      </aside>
-      <div class="sem-main">
-        <div class="sem-grid">
-          <div class="sg-row sg-head"><div></div>${dias.map(d => { const fe = festivo(d), hoy = isoHoy(d) === isoHoy(); return `<div class="sg-dia${hoy ? ' hoy' : ''}${fe ? ' fest' : ''}" role="button" tabindex="0" onclick="verDia('${isoHoy(d)}')" onkeydown="if(event.key==='Enter')verDia('${isoHoy(d)}')" title="${esc(fe ? 'Festivo: ' + fe : 'Ver el día: técnicos, rutas, WhatsApp y correos')}"><span class="sg-dn">${esc(DIAS[d.getDay()].slice(0, 3))}${hoy ? ' · hoy' : ''}</span><b>${d.getDate()}</b><small>${esc(fe ? 'festivo' : d.toLocaleDateString('es-ES', { month: 'short' }))}</small></div>`; }).join('')}</div>
-          ${zonas.map(z => { const pl = semZonaPlegada(z.nombre); return `<button class="sg-zona" onclick="semZona('${jsq(z.nombre)}')" aria-expanded="${!pl}" title="${pl ? 'Desplegar' : 'Plegar'} ${esc(z.nombre)}"><span class="pl-chev"${pl ? ' style="transform:rotate(-90deg)"' : ''}>▾</span>${esc(z.nombre)} <i>${plural(z.ops.length, 'técnico')}</i></button>` + (pl ? `<div class="sg-row sg-zsum"><div class="sg-op">Total</div>${dias.map(d => { const f = ddmmyyyy(d), n = rows.filter(x => esPresencial(x) && x.fVisita === f && z.ops.includes(x.operario)).length, m = z.ops.reduce((t, op) => t + cargaInfo(op, f).min, 0); return `<div class="sg-cell zs" onclick="semZona('${jsq(z.nombre)}')" title="${esc(z.nombre)}: ${plural(n, 'visita')}${m ? ' · ≈ ' + fmtMin(m) : ''}. Pulsa para desplegar">${n ? `<b>${n}</b>${m ? `<small>${esc(fmtMin(m))}</small>` : ''}` : '<span class="lib">·</span>'}</div>`; }).join('')}</div>` : z.ops.map(op => `<div class="sg-row"><div class="sg-op">${esc(op)}</div>${dias.map(d => {
-            const f = ddmmyyyy(d), n = rows.filter(x => esPresencial(x) && x.fVisita === f && x.operario === op).length;
-            const ci = cargaInfo(op, f), m = ci.min, conf = confDia[isoHoy(d)].filter(c => c.op === op), id = op + '|' + isoHoy(d), tras = rows.filter(x => x.fVisita === f && x.operario === op && tcBadge(x)).length;
-            const durTx = m ? '≈ ' + fmtMin(m) + (ci.sin ? ' + ' + ci.sin + ' sin estimar' : '') : 'duración sin estimar';
-            const fe = festivo(d, z.nombre) || (vacacionesDe(op, d) ? 'vacaciones de ' + op : '');
-            return `<div class="sg-cell ${nivelCarga(m, n)}${semDet === id ? ' on' : ''}${fe ? ' fest' : ''}" data-drop="${esc(id)}" onclick="semDet=semDet==='${jsq(id)}'?null:'${jsq(id)}';renderSemana()" title="${esc((fe ? 'Festivo: ' + fe + '\n' : '') + (n ? plural(n, 'visita') + ' · ' + durTx : 'Libre') + (conf.length ? '\n· ' + conf.map(c => c.texto).join('\n· ') : '') + (tras ? '\n· ' + plural(tras, 'visita') + ' después de caducar' : ''))}">
-              ${n ? `<b>${n}</b>${m ? `<small>${esc(fmtMin(m))}${ci.sin ? '+' : ''}</small>` : ''}` : '<span class="lib">·</span>'}${conf.length ? '<i class="cf">' + ico('alerta') + '</i>' : ''}${tras ? '<i class="cf cf-t">' + ico('reloj') + '</i>' : ''}</div>`;
-          }).join('')}</div>`).join('')); }).join('')}
-        </div>
-        <div class="sg-ley"><span><i class="l1"></i>holgado</span><span><i class="l2"></i>más del 75 % de la jornada</span><span><i class="l3"></i>más de ${JORNADA_MIN / 60} h</span><span><i class="cf">${ico('alerta')}</i> conflicto</span><span><i class="cf">${ico('reloj')}</i> visita tras caducar</span></div>
-        ${semDet ? semDetalleHtml(semDet) : ''}
-      </div>
-    </div>`;
-  document.getElementById('semChips').appendChild(zoneChips(() => { semDet = null; renderSemana(); }, Object.fromEntries(ZONAS_TEC.map(z => [z.nombre, rows.filter(r => zonaDe(r.operario) === z.nombre && esPresencial(r)).length || '0'])), ZONAS_TEC.filter(z => z.ops.some(op => enDsp(op)))));
-}
-// ===== Rellenar el día de un técnico =====
-// Candidatas: sus incidencias sin fecha o vencidas y las sin asignar de su zona. Primero las de poblaciones a las
-// que ya va ese día, después las que caducan antes y, al final, las más antiguas. Se marcan hasta llegar a 6 visitas.
-const VISITAS_DIA = 6;
-function candidatosDia(op, iso) {
-  const f = ddmmyyyy(parseIso(iso)), zona = zonaDe(op), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  const yaVa = new Set(rows.filter(x => esPresencial(x) && x.fVisita === f && x.operario === op).map(poblacionDe).filter(Boolean));
-  const suyas = rows.filter(r => esPresencial(r) && cleanInitials(r.operario) === op && (!r.fVisita || parseEs(r.fVisita) < hoy))
-    .map(r => ({ r, origen: r.fVisita ? 'vencida ' + r.fVisita.slice(0, 5) : 'sin fecha' }));
-  const pool = poolRows.filter(r => !buzon[tkey(r)] && zonaPool(r) === zona).map(r => ({ r, origen: 'sin asignar' }));
-  const cad = r => { const c = caducidad(r); return c ? c.ts : Infinity; }, reg = r => { const d = registro(r); return d ? d.getTime() : Infinity; };
-  return [...suyas, ...pool].map(x => ({ ...x, junto: yaVa.has(poblacionDe(x.r)) }))
-    .sort((a, b) => (b.junto - a.junto) || (cad(a.r) !== cad(b.r) ? (cad(a.r) < cad(b.r) ? -1 : 1) : reg(a.r) - reg(b.r) || 0));
-}
-function rellenarDia(op, iso) {
-  const d = parseIso(iso), f = ddmmyyyy(d), ya = rows.filter(x => esPresencial(x) && x.fVisita === f && x.operario === op).length;
-  const l = candidatosDia(op, iso), hueco = Math.max(0, VISITAS_DIA - ya), fe = festivo(d, zonaDe(op));
-  const m = document.getElementById('modal');
-  m.innerHTML = `<div class="md-box md-camb"><div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Rellenar el día · ${esc(op)}</div>
-      <div class="dw-sub">${esc(diaLargo(d))} · ya tiene ${plural(ya, 'visita')}${fe ? ` · <b style="color:#d9614f">festivo: ${esc(fe)}</b>` : ''} · se proponen hasta ${VISITAS_DIA} en total</div></div>
-      <button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
-    ${l.length ? `<div class="rd-l">${l.map((x, i) => `<label class="rd-it"><input type="checkbox" data-k="${esc(tkey(x.r))}" ${i < hueco ? 'checked' : ''}>
-        <span class="mono">${esc(String(x.r.num).slice(-5))}</span><span class="rd-s"><b>${esc(x.r.descSede || '—')}</b> · ${esc(x.r.poblacion || x.r.domicilio || '')}</span>
-        <span class="rd-o${x.origen === 'sin asignar' ? ' sa' : ''}">${esc(x.origen)}</span>${x.junto ? '<span class="rd-j" title="Ese día ya va a esta población">misma población</span>' : ''}${cadBadge(x.r)}</label>`).join('')}</div>
-      <div class="acts" style="justify-content:flex-end"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="confirmarRelleno('${jsq(op)}','${iso}')">Planificar las marcadas</button></div>`
-      : '<div class="dempty">No hay incidencias sin fecha, vencidas ni sin asignar de su zona.</div>'}
-  </div>`;
-  m.hidden = false;
-}
-async function confirmarRelleno(op, iso) {
-  const keys = [...document.querySelectorAll('#modal .rd-it input:checked')].map(i => i.dataset.k);
-  if (!keys.length) { toast('Marca al menos una'); return; }
-  cerrarModal();
-  const res = await asignarLote(keys.map(key => ({ key, codOpe: op, fechaVisita: iso })), `Planificar ${keys.length} para ${op} · ${iso.split('-').reverse().join('/')}`);
-  if (res) { quitarDeSinAsignar(res.okKeys); renderSemana(); }
-}
-function verDia(iso) { manDate = parseIso(iso); manDate.setHours(12, 0, 0, 0); showTab("man"); }
-function semDetalleHtml(id) {
-  const [op, iso] = id.split('|'), d = parseIso(iso), f = ddmmyyyy(d);
-  const vis = sortByHora(rows.filter(x => esPresencial(x) && x.fVisita === f && x.operario === op));
-  const conf = conflictos(f).filter(c => c.op === op);
-  return `<div class="sem-det" data-drop="${esc(id)}">
-    <div class="sd-h"><b>${esc(op)}</b> · ${esc(diaLargo(d))} · ${vis.length ? plural(vis.length, 'visita') + (cargaMin(op, f) ? ' · ≈ ' + fmtMin(cargaMin(op, f)) : '') : 'libre'}
-      ${puedePlanificar() ? `<button class="btn sm" onclick="rellenarDia('${jsq(op)}','${iso}')" title="Propone incidencias sin fecha, vencidas o sin asignar de su zona para este día">Rellenar el día</button>` : ''}${vis.length ? `<button class="btn sm ghost" onclick="abrirRuta('${jsq(op)}','${f}')">Ruta</button>` : ''}<button class="iconbtn sm" onclick="semDet=null;renderSemana()" aria-label="Cerrar">✕</button></div>
-    ${conf.map(c => `<div class="sd-conf">${ico('alerta')} ${esc(c.texto)}</div>`).join('')}
-    ${vis.length ? vis.map(r => { const e = estimarMin(r); return `<div class="sd-it" draggable="true" data-drag="${esc(tkey(r))}" data-key="${esc(tkey(r))}"><span class="h">${esc(r.desdeHora || '--:--')}</span><b class="mono">${esc(String(r.num).slice(-5))}</b><span>${esc(r.descSede || '')}</span><em title="${esc(duracionTexto(r))}">${e ? '≈ ' + esc(fmtMin(e)) + ' · ' : ''}${esc(r.tipo || '')}</em></div>`; }).join('') : '<div class="dempty">Sin visitas. Arrastra aquí un ticket para planificarlo.</div>'}
-    ${vis.length ? '<div class="sp-hint">Arrastra una visita a otra casilla para moverla de técnico o de día.</div>' : ''}
-  </div>`;
-}
-function selToggle(k, on) { on ? seleccion.add(k) : seleccion.delete(k); renderSemana(); }
-// Arrastrar y soltar
-document.addEventListener('dragstart', e => { const t = e.target.closest && e.target.closest('[data-drag]'); if (!t) return; e.dataTransfer.setData('text/plain', t.dataset.drag); e.dataTransfer.effectAllowed = 'move'; t.classList.add('drag'); });
-document.addEventListener('dragend', e => { const t = e.target.closest && e.target.closest('[data-drag]'); if (t) t.classList.remove('drag'); document.querySelectorAll('.sg-cell.over').forEach(c => c.classList.remove('over')); });
-document.addEventListener('dragover', e => { const c = e.target.closest && e.target.closest('[data-drop]'); if (!c) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll('.sg-cell.over').forEach(x => x !== c && x.classList.remove('over')); c.classList.add('over'); }, true);
-document.addEventListener('drop', e => {
-  const c = e.target.closest && e.target.closest('[data-drop]'); if (!c) return;
-  e.preventDefault(); e.stopPropagation(); c.classList.remove('over');
-  const key = e.dataTransfer.getData('text/plain'); if (!key) return;
-  if (!puedePlanificar()) { toast('Abre ATGO para poder planificar desde aquí'); return; }
-  const [op, f] = c.dataset.drop.split('|'), r = ticketDe(key); if (!r) return;
-  if (cleanInitials(r.operario) === op && fechaIsoDe(r) === f) return;
-  asignarLote([{ key, codOpe: op, fechaVisita: f }], `Planificar Nº ${r.num}`).then(res => { if (res) quitarDeSinAsignar(res.okKeys); });
-}, true);
 
 // ===== Secciones plegables de Mi día =====
 const PLIEGUE_DEF = { secNov: false, gAhora: false, gPor: false, gRiesgo: false, gPend: false, gEquipo: false, gSeg: false };   // abiertas por defecto; el resto (tareas), plegadas
@@ -818,7 +668,7 @@ document.addEventListener('click', e => {
   const s = h.closest('.dsec[id]'); if (s) plegar(s.id, !s.classList.contains('cerrada'));
 }, true);
 
-// ===== Mapa del día (Leaflet + OpenStreetMap) =====
+// ===== Mapas (Leaflet + OpenStreetMap) y coordenadas: mapa nacional (analisis.js), cercanía y almacén =====
 // Las direcciones se convierten en coordenadas con Nominatim (OpenStreetMap), 1 por segundo, y se guardan.
 function cargarLeaflet() {
   return cargarLibreria('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', () => window.L, 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css');
@@ -863,7 +713,6 @@ async function precargarGeo() {
     }
   } finally { geoPrecargando = false; }
 }
-const COLORES_MAPA = ['#2f8f87', '#c9862b', '#5b8dd9', '#a97fd1', '#c9527a', '#5ea86f', '#d9614f', '#7a6f5a', '#3b8bba', '#b07d2b'];
 // Dirección completa; si Nominatim no la encuentra, la población (se marca como aproximada).
 async function situar(r) {
   let ll = await geocodificar(direccionMaps(r));
@@ -871,114 +720,4 @@ async function situar(r) {
   const pob = [r.poblacion, r.provincia].filter(Boolean).join(', ');
   if (pob) { ll = await geocodificar(pob); if (ll) return { ll, aprox: true }; }
   return null;
-}
-// Kilómetros y tiempo de coche entre las visitas (OSRM, servicio gratuito de OpenStreetMap)
-const osrmCache = {};
-async function distanciaRuta(lls) {
-  const k = lls.map(p => p[1].toFixed(5) + ',' + p[0].toFixed(5)).join(';');
-  if (k in osrmCache) return osrmCache[k];
-  try {
-    const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + k + '?overview=false');
-    const d = await r.json(), ro = d && d.routes && d.routes[0];
-    osrmCache[k] = ro ? { km: Math.round(ro.distance / 1000), min: Math.round(ro.duration / 60) } : null;
-  } catch (e) { return null; }
-  return osrmCache[k];
-}
-
-// Vista general: una burbuja por técnico (visitas de ese día). Al pulsar un técnico se ven TODAS sus
-// incidencias: las del día numeradas en orden de ruta y el resto con su fecha. Clic en el mapa: volver.
-async function abrirMapa(fecha) {
-  const f = ddmmyyyy(fecha || manDate), m = document.getElementById('modal');
-  const delOp = op => rows.filter(x => x.operario === op);
-  const diaDe = op => paradasRuta(op, f).filter(x => !x.gls);
-  const ops = TECNICOS.filter(op => (!zonaSel || zonaDe(op) === zonaSel) && delOp(op).length);
-  const color = op => COLORES_MAPA[ops.indexOf(op) % COLORES_MAPA.length];
-  m.innerHTML = `<div class="md-box md-mapa"><div class="dw-head"><div><div class="dw-num" style="color:var(--ink)">Mapa · ${esc(diaLargo(parseEs(f)))}</div><div class="dw-sub" id="mapaEst">Cargando…</div></div><button class="iconbtn" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div><div id="mapa"></div><div class="mapa-leg" id="mapaLeg"></div><div class="mapa-nota" id="mapaNota"></div></div>`;
-  m.hidden = false;
-  const est = t => { const e = document.getElementById('mapaEst'); if (e) e.textContent = t; };
-  const nota = h => { const e = document.getElementById('mapaNota'); if (e) e.innerHTML = h; };
-  if (!ops.length) { est('Sin incidencias asignadas.'); return; }
-  try { await cargarLeaflet(); } catch (e) { est('No se pudo cargar el mapa (sin conexión).'); return; }
-  const datos = {}, noSit = {}, completo = {};
-  const conDia = ops.filter(op => diaDe(op).length);
-  conDia.forEach(op => { datos[op] = []; noSit[op] = []; });
-  const mapa = L.map('mapa', { zoomControl: true }).setView([37.4, -4.5], 7);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(mapa);
-  setTimeout(() => mapa.invalidateSize(), 150);
-  const capa = L.layerGroup().addTo(mapa);
-  let modo = 'todos';
-  const centro = l => [l.reduce((s, p) => s + p.ll[0], 0) / l.length, l.reduce((s, p) => s + p.ll[1], 0) / l.length];
-  function leyenda(sel) {
-    document.getElementById('mapaLeg').innerHTML = ops.map(op => { const nd = diaDe(op).length; return `<button class="mapa-tec${sel === op ? ' on' : ''}" onclick="window.__mapaVer('${jsq(op)}')" title="${esc(plural(nd, 'visita') + ' este día · ' + plural(delOp(op).length, 'incidencia') + ' asignadas')}"><i style="background:${color(op)}"></i>${esc(op)} <small>${nd}/${delOp(op).length}</small></button>`; }).join('') + (sel ? '<button class="mapa-tec" onclick="window.__mapaVer(null)">Ver todos</button>' : '');
-  }
-  function verTodos(ajustar) {
-    modo = 'todos'; capa.clearLayers(); nota(''); const pts = [];
-    conDia.filter(op => datos[op].some(p => p.dia)).forEach(op => {
-      const dia = datos[op].filter(p => p.dia), c = centro(dia); pts.push(c);
-      L.marker(c, { icon: L.divIcon({ className: 'mapa-burbuja', html: `<div style="background:${color(op)}"><b>${esc(op)}</b><span>${dia.length}</span></div>`, iconSize: [58, 38], iconAnchor: [29, 19] }), bubblingMouseEvents: false })
-        .on('click', ev => { L.DomEvent.stopPropagation(ev); verTecnico(op); }).addTo(capa);
-    });
-    if (pts.length && ajustar !== false) mapa.fitBounds(pts, { padding: [60, 60], maxZoom: 11 });
-    est(`${plural(conDia.length, 'técnico')} con visitas este día · pulsa una burbuja o un técnico para ver todas sus incidencias`); leyenda(null);
-  }
-  async function verTecnico(op) {
-    modo = op; capa.clearLayers(); leyenda(op);
-    datos[op] = datos[op] || []; noSit[op] = noSit[op] || [];
-    if (!completo[op]) {
-      const resto = delOp(op).filter(r => !diaDe(op).some(x => tkey(x.r) === tkey(r)));
-      for (const [i, r] of resto.entries()) {
-        est(`${op}: situando sus incidencias ${i + 1}/${resto.length}…`);
-        const s = await situar(r);
-        if (!document.getElementById('mapa')) return;
-        if (s) datos[op].push({ ...s, r, dia: false }); else noSit[op].push(r);
-      }
-      completo[op] = true;
-      if (modo !== op) return;
-    }
-    const c = color(op), lista = datos[op];
-    if (!lista.length) { est(op + ': no se encontraron sus direcciones'); nota(noSitHtml(noSit[op])); return; }
-    // Incidencias en el mismo sitio (misma dirección o misma población si es aproximada): un solo marcador con todas
-    const grupos = new Map();
-    lista.forEach(p => { const k = p.ll[0].toFixed(3) + ',' + p.ll[1].toFixed(3); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
-    const lin = p => `<b>${p.dia ? p.n + '. ' + esc(p.r.desdeHora || 'Sin hora') : esc(p.r.fVisita ? p.r.fVisita + (p.r.desdeHora ? ' ' + p.r.desdeHora : '') : 'Sin fecha')} · Nº ${esc(p.r.num)}</b> · ${esc(p.r.estado || '')}<br>${esc(p.r.descSede || '')} · ${esc(p.r.domicilio || '')}<br><a href="#" onclick="cerrarModal();openTicket('${jsq(tkey(p.r))}');return false">Abrir ficha</a>`;
-    grupos.forEach(g => {
-      g.sort((a, b) => (b.dia - a.dia) || ((a.n || 0) - (b.n || 0)));
-      const p = g[0], pres = g.some(x => esPresencial(x.r)), dia = g.filter(x => x.dia);
-      const cls = 'mapa-punto' + (dia.length ? '' : pres ? ' otra' : ' gris') + (g.every(x => x.aprox) ? ' aprox' : '') + (g.length > 1 ? ' multi' : '');
-      const txt = dia.length ? dia.map(x => x.n).join('·') + (g.length > dia.length ? '+' + (g.length - dia.length) : '') : g.length > 1 ? g.length + ' inc.' : pres ? (p.r.fVisita ? p.r.fVisita.slice(0, 5) : '·') : '';
-      const w = dia.length ? Math.max(24, 10 + String(txt).length * 7) : pres || g.length > 1 ? 38 : 14, hgt = dia.length ? 24 : pres || g.length > 1 ? 20 : 14;
-      L.marker(p.ll, { icon: L.divIcon({ className: cls, html: `<div style="--c:${c};width:${w}px">${esc(String(txt))}</div>`, iconSize: [w, hgt], iconAnchor: [w / 2, hgt / 2] }), bubblingMouseEvents: false, zIndexOffset: dia.length ? 1000 : pres ? 500 : 0 })
-        .bindPopup(g.map(lin).join('<hr>') + (g.every(x => x.aprox) ? '<br><i>Ubicación aproximada (población)</i>' : ''), { maxHeight: 260 }).addTo(capa);
-    });
-    const ruta = lista.filter(p => p.dia).sort((a, b) => a.n - b.n).map(p => p.ll);
-    if (ruta.length > 1) L.polyline(ruta, { color: c, weight: 3, opacity: .75 }).addTo(capa);
-    // Encuadre: la ruta del día si la hay (el resto queda alrededor); si no, todas
-    mapa.fitBounds(ruta.length ? ruta : lista.map(p => p.ll), { padding: [50, 50], maxZoom: 13 });
-    const nd = lista.filter(p => p.dia).length, otras = lista.length - nd;
-    const txt = `${op} · ${plural(nd, 'visita')} este día (numeradas en orden de ruta)${otras ? ' · ' + plural(otras, 'incidencia') + ' más con su fecha' : ''}`;
-    est(txt + ' · pulsa en el mapa para volver');
-    const llRuta = lista.filter(p => p.dia).sort((a, b) => a.n - b.n).map(p => p.ll);
-    if (llRuta.length > 1) distanciaRuta(llRuta).then(d => { if (d && modo === op) est(`${txt} · ≈ ${d.km} km y ${fmtMin(d.min)} de coche entre visitas · pulsa en el mapa para volver`); });
-    nota(`<span><i class="lg dia" style="background:${c}"></i>Visita del día</span><span><i class="lg otra" style="border-color:${c}"></i>Otra visita (fecha)</span><span><i class="lg gris"></i>Otro estado</span><span><i class="lg aprox"></i>Aproximada</span>${noSitHtml(noSit[op])}`);
-  }
-  function noSitHtml(l) { return l && l.length ? `<span class="mapa-nosit">Sin situar (${l.length}): ${l.map(r => `<a href="#" onclick="cerrarModal();openTicket('${jsq(tkey(r))}');return false">${esc(String(r.num).slice(-5))}</a>`).join(', ')}</span>` : ''; }
-  window.__mapaVer = op => op ? verTecnico(op) : verTodos();
-  mapa.on('click', () => { if (modo !== 'todos') verTodos(); });
-  mapa.invalidateSize();
-  // Primero, al momento, lo que ya está situado (precarga o mapas anteriores); después, lo nuevo según llega
-  const pendientes = [];
-  conDia.forEach(op => diaDe(op).forEach((x, n) => pendientes.push({ op, n: n + 1, r: x.r })));
-  const anota = (p, s) => { if (s) datos[p.op].push({ ...s, r: p.r, n: p.n, dia: true }); else noSit[p.op].push(p.r); };
-  const faltan = [];
-  for (const p of pendientes) { if (situadoYa(p.r)) anota(p, await situar(p.r)); else faltan.push(p); }
-  verTodos();
-  let encuadrado = conDia.some(op => datos[op].length);
-  for (const [i, p] of faltan.entries()) {
-    if (modo === 'todos') est(`Situando direcciones nuevas ${i + 1}/${faltan.length}… el mapa se completa solo (se guardan para la próxima vez)`);
-    const s = await situar(p.r);
-    if (!document.getElementById('mapa')) return;
-    anota(p, s);
-    if (modo === 'todos') { verTodos(!encuadrado); encuadrado = encuadrado || !!s; if (i < faltan.length - 1) est(`Situando direcciones nuevas ${i + 2}/${faltan.length}… el mapa se completa solo (se guardan para la próxima vez)`); }
-  }
-  if (faltan.length && modo === 'todos') verTodos();
 }
