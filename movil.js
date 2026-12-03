@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.7.1';
+const MOVIL_VERSION = '1.8.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -506,6 +506,8 @@ h2{font-size:13px;margin:14px 2px 6px;color:var(--dim);text-transform:uppercase;
 .cad{font-size:12px;font-weight:600;color:var(--dim)}.cad.venc{color:var(--rojo)}.cad.urg{color:var(--aviso)}
 .t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px;min-height:52px}
 .t b{font-family:monospace}.t em{font-style:normal;font-weight:700}.t small{color:var(--dim);font-size:12px}.t .ret{color:var(--rojo);font-weight:600}
+.tag{display:inline-block;background:var(--ok);color:var(--panel);font:800 12px/1.3 system-ui,sans-serif;letter-spacing:.6px;border-radius:6px;padding:2px 7px;vertical-align:1px}
+.lbr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}.lbr button{display:grid;gap:4px;justify-items:start;text-align:left;background:var(--panel);color:var(--ink);border:2px solid var(--ok);border-radius:12px;padding:10px 12px;min-height:72px}.lbr b{font-family:monospace;font-size:17px}.lbr small{color:var(--dim);font-size:12px}
 .pb{grid-column:1/-1;height:5px;border-radius:3px;background:var(--p2);overflow:hidden}.pb i{display:block;height:100%;background:var(--ok)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
 .ch{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);font-size:14px}
@@ -590,15 +592,22 @@ function resumenHoy() {
   return porOp;
 }
 const notaRapida = () => E.rapida && E.atTecs ? `<div class="nota"><span>Visitas e incidencias de las ${hora(E.atTecs)}${iso(new Date(E.atTecs)) === iso() ? '' : ' del ' + new Date(E.atTecs).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })} (carga rápida)</span><button class="mini" data-a="completa">Cargar todo</button></div>` : '';
+// Libres: técnicos del perfil ya cargados sin visitas de hoy pendientes ni en curso (no tienen visitas o ya las terminaron)
+function libresHoy(po) {
+  const ops = zonasDe(E.perfil).filter(z => !z.dispatcher).flatMap(z => z.ops);
+  return [...new Set(ops)].filter(op => op in E.tecs && !(po[op] || []).some(x => x.st !== 'd')).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b));
+}
 function vistaHoy() {
   const po = resumenHoy(), ops = Object.keys(po).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b)), todo = Object.values(po).flat(), abiertas = filas().filter(r => !esCierre(r.estado));
+  const libres = libresHoy(po);
   const hechas = todo.filter(x => x.st === 'd').length, retrasos = todo.filter(x => x.late).length, ahora = Date.now(), hoyI = iso();
   const cadu = abiertas.filter(r => { const c = cad(r); return c && c.ts < ahora; }), hoy = abiertas.filter(r => { const c = cad(r); return c && c.ts >= ahora && iso(new Date(c.ts)) === hoyI; });
   if (!E.at && !filas().length) return `<div class="vac">${cargando ? 'Cargando los datos de ATGO…' : 'Sin datos todavía. Pulsa ⟳.'}</div>`;
   return `${notaRapida()}<div class="res"><button data-a="tabf" data-v="" aria-label="Visitas de hoy"><b>${hechas}/${todo.length}</b><span>Visitas hechas</span></button><button class="${retrasos ? 'mal' : ''}" data-a="tabf" data-v=""><b>${retrasos}</b><span>Con retraso</span></button><button class="${cadu.length ? 'mal' : ''}" data-a="tabf" data-v="cad"><b>${cadu.length}</b><span>Caducadas</span></button></div>
+    ${libres.length ? `<h2>Libres ahora · ${libres.length}</h2><div class="lbr">${libres.map(op => { const n = (po[op] || []).length; return `<button data-a="tab" data-v="sin" aria-label="${esc(op)} libre. Ir a Sin asignar"><span class="tag">LIBRE</span><b>${esc(op)}</b><small>${esc(zonaDe(op))} · ${n ? 'terminó ' + (n === 1 ? 'su visita' : 'sus ' + n + ' visitas') : 'sin visitas hoy'}</small></button>`; }).join('')}</div>` : ''}
     ${hoy.length ? `<h2>Caducan hoy · ${hoy.length}</h2>${hoy.sort(porCad).map(r => tarjeta(r)).join('')}` : ''}
     <h2>Técnicos con visitas hoy · ${ops.length}</h2>${ops.map(op => { const l = po[op], d = l.filter(x => x.st === 'd').length, c = l.filter(x => x.st === 'c').length, ret = l.filter(x => x.late).length, ab = abiertos[op];
-      return `<button class="t" data-a="tec" data-v="${esc(op)}" aria-expanded="${!!ab}"><span><b>${esc(op)}</b> <small>${esc(zonaDe(op))}</small></span><em>${d}/${l.length}</em><small>${c ? c + ' en curso' : ''}${c && ret ? ' · ' : ''}${ret ? `<span class="ret">${plural(ret, 'retraso')}</span>` : ''}</small><span></span><span class="pb"><i style="width:${Math.round(d / l.length * 100)}%"></i></span></button>${ab ? l.sort((a, b) => horaMin(a.r.desdeHora) - horaMin(b.r.desdeHora)).map(x => tarjeta(x.r, x.salio ? 'Ya no está en la lista' : x.st === 'd' ? 'Finalizada' : x.st === 'c' ? 'En curso' : x.late ? 'Con retraso' : 'Pendiente')).join('') : ''}`; }).join('') || '<div class="vac">Nadie tiene visitas hoy.</div>'}`;
+      return `<button class="t" data-a="tec" data-v="${esc(op)}" aria-expanded="${!!ab}"><span><b>${esc(op)}</b> <small>${esc(zonaDe(op))}</small>${d === l.length ? ' <span class="tag">LIBRE</span>' : ''}</span><em>${d}/${l.length}</em><small>${c ? c + ' en curso' : ''}${c && ret ? ' · ' : ''}${ret ? `<span class="ret">${plural(ret, 'retraso')}</span>` : ''}</small><span></span><span class="pb"><i style="width:${Math.round(d / l.length * 100)}%"></i></span></button>${ab ? l.sort((a, b) => horaMin(a.r.desdeHora) - horaMin(b.r.desdeHora)).map(x => tarjeta(x.r, x.salio ? 'Ya no está en la lista' : x.st === 'd' ? 'Finalizada' : x.st === 'c' ? 'En curso' : x.late ? 'Con retraso' : 'Pendiente')).join('') : ''}`; }).join('') || '<div class="vac">Nadie tiene visitas hoy.</div>'}`;
 }
 // Urgentes (caducadas o que caducan en menos de 24 h) arriba, con su zona; el resto por zona
 const itemSin = (r, extra) => {
