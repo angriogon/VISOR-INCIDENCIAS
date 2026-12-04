@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.5.0';
+const MOTOR_VERSION = '0.6.0';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -28,7 +28,7 @@ const PWA_URL = 'https://angriogon.github.io/VISOR-INCIDENCIAS/';
 // Página sombra: en el mismo origen que la API (Chrome no deja a otra página local hablar con 127.0.0.1). /app/ no existe
 // en el servidor HTTP: solo lo sirve el navegador del motor desde el repositorio (servirApp), así que no se publica nada nuevo.
 const SOMBRA_APP = 'http://127.0.0.1:' + PUERTO + '/app/';
-const ORIGENES = new Set(['https://angriogon.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765']);
+const ORIGENES = new Set(['https://angriogon.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765', 'https://atgo.tier1.es']);   // atgo: Despacho móvil (solo /equipos)
 const ATGO = 'https://atgo.tier1.es';
 const ATGO_URL = ATGO + '/#/mistickets/';
 const SOLO_LECTURA = new Set(['despacho-config', 'despacho-refresh', 'despacho-ready', 'despacho-hilo', 'despacho-estado', 'despacho-almacen']);   // lo único que el motor manda a ATGO por su cuenta
@@ -473,6 +473,20 @@ async function guardarConfig(b) {
   }
   return ops.length;
 }
+// Técnicos para Despacho móvil: lo que edita el usuario en la PWA (perfiles y nómina), reducido a siglas por DSP, la zona de los
+// que se han movido o dado de alta ('' = sin zona) y quién no está disponible hoy (baja o vacaciones). Sin nombres ni fechas.
+function equiposDe(c) {
+  const p = c && c.perfiles; if (!p || !p.tecs || typeof p.tecs !== 'object') return null;
+  const d = new Date(), hoy = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const tecs = {}, mov = {}, fuera = [];
+  Object.entries(p.tecs).forEach(([k, l]) => { if (/^(DSP\d|COORD)$/.test(k)) tecs[k] = limpiaOps(l); });
+  Object.entries(p.nomina && typeof p.nomina === 'object' ? p.nomina : {}).forEach(([op, n]) => {
+    if (!n || typeof n !== 'object' || !/^[A-Z0-9]{2,12}$/.test(op)) return;
+    if (typeof n.z === 'string') mov[op] = n.z.slice(0, 40);
+    if (n.baja || (Array.isArray(n.vac) && n.vac.some(v => v && !v.p && v.d <= hoy && hoy <= v.h))) fuera.push(op);
+  });
+  return { tecs, mov, fuera, at: c.at || 0 };
+}
 const limpiaOps = a => [...new Set((Array.isArray(a) ? a : []).map(x => String(x).trim().toUpperCase()).filter(x => /^[A-Z0-9]{2,12}$/.test(x)))];
 http.createServer(async (req, res) => {
   const origen = req.headers.origin;
@@ -486,6 +500,11 @@ http.createServer(async (req, res) => {
     fallosAuth = fallosAuth.filter(t => Date.now() - t < 10 * 60000);
     if (fallosAuth.length >= 20) return responder(429, { error: 'Demasiados intentos. Espera unos minutos.' });
     if (!autorizado(req)) { fallosAuth.push(Date.now()); return responder(401, { error: 'Clave de acceso incorrecta' }); }
+    if (req.method === 'GET' && ruta === '/equipos') {
+      const e = equiposDe(leerJson(F.config, {}));
+      return e ? responder(200, e) : responder(404, { error: 'el servidor aún no tiene los técnicos: abre Despacho en el PC' });
+    }
+    if (origen === 'https://atgo.tier1.es') return responder(403, { error: 'Desde ATGO solo se pueden pedir los técnicos' });
     if (req.method === 'GET' && ruta === '/estado') {
       const c = leerJson(F.config, {}), cred = leerJson(F.cred, null);
       return responder(200, {

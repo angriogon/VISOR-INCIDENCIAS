@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.10.0';
+const MOVIL_VERSION = '1.11.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -96,12 +96,65 @@ const esCerrado = e => /cerrad/i.test(e || '');
 const sinSla = r => ESTADOS_SIN_SLA.some(e => norm(e) === norm(r.estado));
 const dspZona = z => z.dsp || 'DSP1';
 const PERFILES = ['DSP1', 'DSP2', 'DSP3', 'DSP4', 'DSP5', 'COORD'];
+// ---- Técnicos: los que edita el usuario en la PWA (⚙ › Técnicos), que el móvil pide a su servidor (/equipos) ----
+// Solo siglas por DSP, la zona de cada técnico movido y quién no está disponible hoy. Sin servidor valen los del código.
+const CLAVE_EQ = 'despachoMovilEquipos_v1', CLAVE_SRV = 'despachoMovilSrv_v1';
+const ZONAS_CODIGO = ZONAS_BASE.map(z => ({ ...z, ops: z.ops.slice() }));
+let EQ = null, eqEstado = '', eqPedidoAt = 0, zonasMemo = {};
+const leerLS = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const srvCfg = () => { const v = leerLS(CLAVE_SRV); return v && v.u && v.c ? v : null; };
+const eqValido = q => !!q && typeof q === 'object' && !!q.tecs && typeof q.tecs === 'object' && PERFILES.some(p => Array.isArray(q.tecs[p]));
+function aplicarEquipos(q) {
+  ZONAS_BASE.splice(0, ZONAS_BASE.length, ...ZONAS_CODIGO.map(z => ({ ...z, ops: z.ops.slice() })));
+  EQ = eqValido(q) ? q : null; zonasMemo = {};
+  if (!EQ) return;
+  // Altas y cambios de zona de la nómina, como hace la PWA (moverEnZonas): '' = sin zona
+  Object.entries(EQ.mov || {}).forEach(([op, zn]) => {
+    ZONAS_BASE.forEach(z => { if (!z.dispatcher) z.ops = z.ops.filter(x => x !== op); });
+    const z = zn && ZONAS_BASE.find(x => x.nombre === zn && !x.dispatcher); if (z) z.ops.push(op);
+  });
+}
+aplicarEquipos(leerLS(CLAVE_EQ));
 const zonaDe = op => { const c = cleanInitials(op), z = ZONAS_BASE.find(x => x.ops.includes(c)); return z ? z.nombre : ''; };
-const zonasDe = p => ZONAS_BASE.filter(z => p === 'COORD' || dspZona(z) === p);
+// Zonas del perfil. Con los técnicos de la PWA: sus zonas con solo los técnicos del perfil y, aparte, los que no tienen zona
+function zonasDe(p) {
+  if (!EQ || !Array.isArray(EQ.tecs[p])) return ZONAS_BASE.filter(z => p === 'COORD' || dspZona(z) === p);
+  if (zonasMemo[p]) return zonasMemo[p];
+  const mios = new Set(EQ.tecs[p]), base = ZONAS_BASE.map(z => ({ ...z, ops: z.ops.filter(op => mios.has(op)) })).filter(z => z.ops.length);
+  const sin = EQ.tecs[p].filter(op => !ZONAS_BASE.some(z => z.ops.includes(op)));
+  return (zonasMemo[p] = sin.length ? [...base, { nombre: p === 'COORD' ? 'SIN ZONA' : p, ops: sin, extra: true }] : base);
+}
 const opsDe = p => [...new Set(zonasDe(p).flatMap(z => z.ops))];
+const noDisp = op => !!EQ && Array.isArray(EQ.fuera) && EQ.fuera.includes(op);   // de baja o de vacaciones hoy: no se propone
 function perfilInicial() {
   const c = cleanInitials(localStorage.getItem('codigoOperario') || ''), z = ZONAS_BASE.find(x => x.ops.includes(c));
+  if (EQ) { const p = PERFILES.find(x => x !== 'COORD' && (EQ.tecs[x] || []).includes(c)); if (p) return p; }
   return z ? dspZona(z) : 'DSP1';
+}
+// Pide los técnicos al servidor (como mucho una vez por minuto). true si han cambiado
+async function cargarEquipos(forzar) {
+  const sv = srvCfg(); if (!sv) { eqEstado = ''; return false; }
+  if (!forzar && Date.now() - eqPedidoAt < 60000) return false;
+  eqPedidoAt = Date.now();
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(sv.u.replace(/\/+$/, '') + '/equipos', { headers: { Authorization: 'Bearer ' + sv.c }, cache: 'no-store', signal: c.signal });
+    if (r.status === 401) throw new Error('clave incorrecta');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'el servidor respondió ' + r.status);
+    const q = await r.json(); if (!eqValido(q)) throw new Error('respuesta no válida');
+    const huella = x => JSON.stringify(x ? [x.tecs, x.mov, x.fuera] : null), cambia = huella(q) !== huella(EQ);
+    q.recibido = Date.now();
+    try { localStorage.setItem(CLAVE_EQ, JSON.stringify(q)); } catch (e) { /* sin sitio: se usa en esta sesión */ }
+    if (cambia) aplicarEquipos(q); else EQ.recibido = q.recibido;
+    eqEstado = ''; return cambia;
+  } catch (e) { eqEstado = e.name === 'AbortError' ? 'el servidor no responde' : (e.message === 'Failed to fetch' ? 'no se llega al servidor' : e.message || 'error'); return false; }
+  finally { clearTimeout(t); }
+}
+function eqResumen() {
+  const sv = srvCfg();
+  if (!sv) return 'Técnicos: los del código. Pon el servidor para tener los de Despacho.';
+  if (!EQ) return 'Técnicos: los del código' + (eqEstado ? ' · ' + eqEstado : ' · esperando al servidor');
+  return 'Técnicos de Despacho' + (EQ.recibido ? ' · ' + hora(EQ.recibido) : '') + (eqEstado ? ' · ' + eqEstado + ' (se usa la última lista)' : '');
 }
 function token() {
   let t = localStorage.getItem('token');
@@ -130,7 +183,7 @@ async function guardarFicha(url) {
     if (!r.ok) throw new Error('ATGO respondió ' + r.status);
   } finally { clearTimeout(t); }
 }
-const TECNICOS = () => [...new Set(ZONAS_BASE.flatMap(z => z.ops))];
+const TECNICOS = () => [...new Set([...ZONAS_BASE.flatMap(z => z.ops), ...(EQ ? Object.values(EQ.tecs).flat() : [])])];
 let asignando = false;
 // Lee la ficha, guarda solo lo pedido, la vuelve a leer y compara campo a campo; si cambió algo más, la deja como estaba
 async function asignar(k, camb) {
@@ -435,6 +488,7 @@ async function cargar(completa) {
   const rapida = !completa && esRapida() && E.atTecs > 0 && filas().length > 0;   // la primera vez siempre completa
   if (sesionCaducada()) { sesionMala = true; pintar(); return; }
   cargando = true; fin = 0; fallos = 0; sesionMala = false; aviso = ''; pintar();
+  await cargarEquipos();   // los técnicos que edita el usuario en la PWA, antes de leer sus listas
   const antes = filas(), hoy = hoyEs(), ops = opsDe(E.perfil), perfil = E.perfil;
   try {
     const d = await leer('/operario?q=codOpe.contains=XXX'), lp = (Array.isArray(d) ? d : (d && d.content) || []).filter(o => o && /^XXX/i.test(o.codOpe || ''));
@@ -596,7 +650,7 @@ const notaRapida = () => E.rapida && E.atTecs ? `<div class="nota"><span>Visitas
 // Libres: técnicos del perfil ya cargados sin visitas de hoy pendientes ni en curso (no tienen visitas o ya las terminaron)
 function libresHoy(po) {
   const ops = zonasDe(E.perfil).filter(z => !z.dispatcher).flatMap(z => z.ops);
-  return [...new Set(ops)].filter(op => op in E.tecs && !(po[op] || []).some(x => x.st !== 'd')).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b));
+  return [...new Set(ops)].filter(op => op in E.tecs && !noDisp(op) && !(po[op] || []).some(x => x.st !== 'd')).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b));
 }
 function vistaHoy() {
   const po = resumenHoy(), ops = Object.keys(po).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b)), todo = Object.values(po).flat(), abiertas = filas().filter(r => !esCierre(r.estado));
@@ -706,7 +760,7 @@ function abrirAsignar(k, todasZ) {
   let zs = (todasZ ? ZONAS_BASE : zonasDe(E.perfil)).slice();
   if (!zs.some(z => z.nombre === sug)) { const z = ZONAS_BASE.find(x => x.nombre === sug); if (z) zs.unshift(z); }
   zs = zs.sort((a, b) => (b.nombre === sug) - (a.nombre === sug));
-  const lista = zs.map(z => `<div class="sub">${esc(z.nombre)}${z.nombre === sug ? ' · zona de la sede' : ''}</div>` + z.ops.map(op => `<button class="atn${op === actual ? ' on' : ''}" data-a="eligetec" data-k="${esc(k)}" data-v="${esc(op)}"><b>${esc(op)} <small>${esc(nombreTec(nom[op]))}</small></b><span>${plural((po[op] || []).length, 'visita')} hoy · ${plural(ab[op] || 0, 'abierta')}${op === actual ? ' · la tiene ahora' : ''}${conMat.has(op) ? ' · <b class="okm">tiene material</b>' : ''}</span></button>`).join('')).join('');
+  const lista = zs.map(z => `<div class="sub">${esc(z.nombre)}${z.nombre === sug ? ' · zona de la sede' : ''}</div>` + z.ops.filter(op => !noDisp(op) || op === actual).map(op => `<button class="atn${op === actual ? ' on' : ''}" data-a="eligetec" data-k="${esc(k)}" data-v="${esc(op)}"><b>${esc(op)} <small>${esc(nombreTec(nom[op]))}</small></b><span>${plural((po[op] || []).length, 'visita')} hoy · ${plural(ab[op] || 0, 'abierta')}${op === actual ? ' · la tiene ahora' : ''}${conMat.has(op) ? ' · <b class="okm">tiene material</b>' : ''}</span></button>`).join('')).join('');
   const m = $('me');
   m.innerHTML = `<div class="hoja" role="dialog" aria-label="Elegir técnico"><h3>${varias ? 'Asignar ' + plural(ks.length, 'incidencia') : (pool ? 'Asignar' : 'Reasignar') + ' ' + esc(String(r.num).slice(-6)) + ' · ' + esc(r.descSede || '')}</h3><div class="lista">${lista}${todasZ ? '' : `<button class="fila" data-a="masz" data-k="${esc(k)}">Ver todas las zonas</button>`}</div><button class="fila" data-a="cmenu">Cancelar</button></div>`;
   m.hidden = false;
@@ -778,7 +832,7 @@ function aplicarAsignacion(r, d) {
 function cerrarFicha() { const f = $('fi'); f.hidden = true; f.dataset.k = ''; f.innerHTML = ''; }
 function abrirMenu() {
   const m = $('me');
-  m.innerHTML = `<div class="hoja" role="dialog" aria-label="Opciones"><h3>Perfil</h3><div class="perf">${PERFILES.map(p => `<button class="${E.perfil === p ? 'on' : ''}" data-a="perfil" data-v="${p}">${p}</button>`).join('')}</div><h3>Carga</h3><div class="perf">${[['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']].map(([v, t]) => `<button class="${PA.modo === v ? 'on' : ''}" data-a="modo" data-v="${v}">${t}</button>`).join('')}</div><div class="m">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div><div class="dos"><label class="lb">Jornada desde<input type="time" data-j="0" value="${esc(PA.jornada[0])}"></label><label class="lb">Hasta<input type="time" data-j="1" value="${esc(PA.jornada[1])}"></label></div><h3>Deslizar en Actividad</h3><div class="dos">${['izq', 'der'].map(l => `<label class="lb">${l === 'izq' ? '← A la izquierda' : 'A la derecha →'}<select data-d="${l}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div><button class="fila" data-a="completa">Cargar todo ahora</button><button class="fila" data-a="salir">Volver a ATGO</button><button class="fila" data-a="borrar">Borrar los datos de este móvil</button><button class="fila" data-a="cmenu">Cerrar</button><div class="m" style="text-align:center">Despacho móvil ${MOVIL_VERSION}<br>${esc(almResumen())}</div></div>`;
+  m.innerHTML = `<div class="hoja" role="dialog" aria-label="Opciones"><h3>Perfil</h3><div class="perf">${PERFILES.map(p => `<button class="${E.perfil === p ? 'on' : ''}" data-a="perfil" data-v="${p}">${p}</button>`).join('')}</div><h3>Carga</h3><div class="perf">${[['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']].map(([v, t]) => `<button class="${PA.modo === v ? 'on' : ''}" data-a="modo" data-v="${v}">${t}</button>`).join('')}</div><div class="m">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div><div class="dos"><label class="lb">Jornada desde<input type="time" data-j="0" value="${esc(PA.jornada[0])}"></label><label class="lb">Hasta<input type="time" data-j="1" value="${esc(PA.jornada[1])}"></label></div><h3>Deslizar en Actividad</h3><div class="dos">${['izq', 'der'].map(l => `<label class="lb">${l === 'izq' ? '← A la izquierda' : 'A la derecha →'}<select data-d="${l}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div><h3>Servidor</h3><div class="m">Para tener aquí los técnicos y DSP que editas en Despacho (⚙ › Técnicos). La misma dirección y clave que en Despacho › ⚙ › Servidor.</div><label class="lb">Dirección<input id="srvU" type="url" inputmode="url" value="${esc((srvCfg() || {}).u || '')}" placeholder="https://…" autocomplete="off" spellcheck="false"></label><label class="lb">Clave<input id="srvC" type="password" value="" placeholder="${srvCfg() ? 'Guardada · escribe solo para cambiarla' : ''}" autocomplete="off"></label><button class="fila" data-a="srvguardar">Guardar y comprobar</button>${srvCfg() ? '<button class="fila" data-a="srvquitar">Quitar el servidor</button>' : ''}<div class="m">${esc(eqResumen())}</div><button class="fila" data-a="completa">Cargar todo ahora</button><button class="fila" data-a="salir">Volver a ATGO</button><button class="fila" data-a="borrar">Borrar los datos de este móvil</button><button class="fila" data-a="cmenu">Cerrar</button><div class="m" style="text-align:center">Despacho móvil ${MOVIL_VERSION}<br>${esc(almResumen())}</div></div>`;
   m.hidden = false;
 }
 function salir() { marcarVisto(); clearInterval(reloj); window.removeEventListener('popstate', atras, true); document.removeEventListener('visibilitychange', alVolver); host.remove(); document.documentElement.style.overflow = ''; delete window.__despachoMovil; }
@@ -797,6 +851,13 @@ function acciones(b) {
   else if (a === 'marcatodas') { const mis = new Set(zonasDe(E.perfil).map(z => z.nombre)); pendientes().filter(r => !verMi || mis.has(zonaPool(r))).forEach(r => { v ? selSin.add(r.key) : selSin.delete(r.key); }); pintar(); }
   else if (a === 'asigsel') abrirAsignar('sel');
   else if (a === 'modo') { PA.modo = v; guardarPA(); abrirMenu(); }
+  else if (a === 'srvguardar') {
+    const u = ($('srvU').value || '').trim(), c = ($('srvC').value || '').trim() || (srvCfg() || {}).c || '';
+    if (!/^https:\/\/[^\s/]+/i.test(u) || !c) { alert('Pon la dirección (https://…) y la clave del servidor.'); return; }
+    try { localStorage.setItem(CLAVE_SRV, JSON.stringify({ u, c })); } catch (e) { alert('No se ha podido guardar en este móvil.'); return; }
+    cargarEquipos(true).then(cambia => { abrirMenu(); if (cambia) { pintar(); cargar(); } });
+  }
+  else if (a === 'srvquitar') { if (confirm('¿Quitar el servidor? Se vuelve a los técnicos del código.')) { try { localStorage.removeItem(CLAVE_SRV); localStorage.removeItem(CLAVE_EQ); } catch (e) { /* nada */ } aplicarEquipos(null); eqEstado = ''; abrirMenu(); pintar(); cargar(); } }
   else if (a === 'completa') { $('me').hidden = true; cargar(true); }
   else if (a === 'tabf') { tab = 'inc'; filtroInc = v; estadoInc = ''; zonaInc = ''; $('v').innerHTML = ''; $('v').scrollTop = 0; pintar(); }
   else if (a === 'cargar') { cargar(); if (tab === 'act') cargarCierres(); }
@@ -823,7 +884,7 @@ function acciones(b) {
   else if (a === 'perfil') { $('me').hidden = true; if (v !== E.perfil) { selSin = null; E = { ...E, perfil: v, tecs: {}, pool: {}, der: {}, salidas: {}, fuera: {}, at: 0, cierres: null, atTecs: 0, rapida: false }; zonaInc = ''; guardar(); cargar(); } }
   else if (a === 'salir') salir();
   else if (a === 'atgo') { const r = ticket(b.dataset.k); cerrarFicha(); host.style.display = 'none'; if (r) location.hash = '#/mistickets/' + r.key; }   // en la app: el botón «Despacho» vuelve aquí
-  else if (a === 'borrar') { if (confirm('¿Borrar los datos guardados en este móvil?')) { try { localStorage.removeItem(CLAVE); } catch (e) { /* nada que borrar */ } salir(); } }
+  else if (a === 'borrar') { if (confirm('¿Borrar los datos guardados en este móvil?')) { try { [CLAVE, CLAVE_ALM, CLAVE_EQ, CLAVE_SRV].forEach(k => localStorage.removeItem(k)); } catch (e) { /* nada que borrar */ } salir(); } }
 }
 raiz.addEventListener('click', e => { if (trasDeslizar) { e.preventDefault(); return; } const b = e.target.closest('[data-a]'); if (b) { if (b.tagName === 'A') return; e.preventDefault(); acciones(b); } else if (e.target === $('me') && !asignando) $('me').hidden = true; });
 raiz.addEventListener('change', e => { const c = e.target.dataset.c; if (c === 'estado') { estadoInc = e.target.value; pintar(); } else if (c === 'zona') { zonaInc = e.target.value; pintar(); } else if (c === 'franja') { PA.franja = +e.target.value; guardarPA(); pintar(); } else if (c === 'dia') { PA.dia = +e.target.value; guardarPA(); pintar(); if (!cierresAlDia()) cargarCierres(); } });
@@ -860,5 +921,6 @@ document.documentElement.style.overflow = 'hidden';
 (document.body || document.documentElement).appendChild(host);
 window.__despachoMovil = { mostrar() { host.style.display = ''; }, salir };
 pintar();
-if (Date.now() - E.at > AL_VOLVER_MS) cargar(); else cargarAlmacen();   // con datos recientes, el almacén se lee igual si no está al día
+if (Date.now() - E.at > AL_VOLVER_MS) cargar();
+else { cargarAlmacen(); cargarEquipos().then(c => { if (c) { pintar(); cargar(); } }); }   // con datos recientes, el almacén y los técnicos se miran igual
 })();

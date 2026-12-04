@@ -43,6 +43,7 @@ Web: **https://angriogon.github.io/VISOR-INCIDENCIAS/**. Son archivos estáticos
   - Marca a un técnico **de baja** o pon sus **vacaciones** (fechas de inicio y fin). Mientras dure, no sale en Incidencias y no se propone al asignar; vuelve solo al acabar las vacaciones.
   - Si le quedan incidencias, un aviso en Incidencias las cuenta y permite verlas para reasignarlas. Al asignar a alguien de vacaciones ese día, la confirmación lo avisa.
   - Las altas, las bajas de la nómina y los cambios de zona se aplican al recargar.
+  - **Despacho móvil (app Android)** usa estos mismos técnicos y DSP (altas, quitados, cambios de zona, y no propone a los de baja o de vacaciones) si en su menú › **Servidor** pones la misma dirección y clave que en ⚙ › Servidor. Los pide al servidor en cada carga (como mucho una vez por minuto); si no responde, sigue con la última lista. Sin servidor, usa los del código.
 
 ## Pestañas
 
