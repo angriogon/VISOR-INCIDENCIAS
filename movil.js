@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.9.0';
+const MOVIL_VERSION = '1.9.1';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -497,7 +497,7 @@ async function leerHilo(k) {
 // ---- Almacén (solo lectura): stock en positivo de los almacenes del perfil cada 3 h y catálogo una vez al día ----
 // Si el stock tiene más de 3 h o es de otro perfil no se enseña nada (mejor nada que algo viejo) mientras se vuelve a leer
 const CLAVE_ALM = 'despachoMovilAlm_v1', ALM_FRESCO_MS = 3 * 3600000, ALM_DIA_MS = 86400000;
-let AG = { cat: null, catAt: 0, codigos: {}, codAt: 0, filas: [], perfil: '', at: 0 }, ALM = null, almLeyendo = false, almMemoM = {};
+let AG = { cat: null, catAt: 0, codigos: {}, codAt: 0, filas: [], perfil: '', at: 0 }, ALM = null, almLeyendo = false, almErr = '', almMemoM = {};
 function guardarAlm() { try { localStorage.setItem(CLAVE_ALM, JSON.stringify(AG)); } catch (e) { /* sin sitio: se usa en esta sesión */ } }
 function ponerAlm() {
   const alms = {}, lineas = [], porArt = {};
@@ -515,7 +515,7 @@ function almsDelPerfil(p) {
 async function cargarAlmacen() {
   if (almLeyendo || cargando || sesionMala || almFresco()) return;
   const perfil = E.perfil, ahora = Date.now(), filas = [];
-  almLeyendo = true; pintarEstado();
+  almLeyendo = true; almErr = ''; pintarEstado();
   try {
     // Una vez al día: el catálogo de artículos y los códigos de almacén (de los traspasos; los que no traen nombre se miran una vez)
     if (!AG.cat || ahora - AG.catAt > ALM_DIA_MS) {
@@ -542,10 +542,18 @@ async function cargarAlmacen() {
       }
     });
     if (perfil === E.perfil) { AG.filas = filas; AG.perfil = perfil; AG.at = Date.now(); guardarAlm(); ponerAlm(); }
-  } catch (e) { if (e.sesion) sesionMala = true; }
+  } catch (e) { if (e.sesion) sesionMala = true; else almErr = e.name === 'AbortError' ? 'ATGO no responde' : 'no se pudo leer'; }
   almLeyendo = false;
   pintar();
   if (perfil !== E.perfil) cargarAlmacen();   // cambió el perfil a media lectura
+}
+// Estado del almacén para el menú (sirve para saber si se ha leído)
+function almResumen() {
+  if (almLeyendo) return 'Almacén: leyendo…';
+  if (almErr) return 'Almacén: ' + almErr + ' (se reintenta en la próxima carga)';
+  if (!ALM || AG.perfil !== E.perfil) return 'Almacén: sin leer';
+  const n = new Set(AG.filas.map(f => f[0])).size;
+  return 'Almacén: ' + hora(AG.at) + ' · ' + n + ' almacenes · ' + AG.filas.length + ' líneas' + (almFresco() ? '' : ' (más de 3 h, se relee)');
 }
 // Material de una incidencia: el modelo sale del motivo de apertura (lo deducido del hilo en la carga)
 function matM(r) {
@@ -922,7 +930,7 @@ function vistaInc() {
 }
 function pintarEstado() {
   $('ti').textContent = TITULOS[tab];
-  $('est').textContent = cargando ? (total ? 'Cargando ' + fin + '/' + total : 'Cargando…') : E.at ? 'Datos de las ' + hora(E.at) + (iso(new Date(E.at)) === iso() ? '' : ' del ' + new Date(E.at).toLocaleDateString('es-ES')) + (E.rapida ? ' · rápida' : '') + (almLeyendo ? ' · leyendo almacén' : '') : 'Sin datos';
+  $('est').textContent = cargando ? (total ? 'Cargando ' + fin + '/' + total : 'Cargando…') : E.at ? 'Datos de las ' + hora(E.at) + (iso(new Date(E.at)) === iso() ? '' : ' del ' + new Date(E.at).toLocaleDateString('es-ES')) + (E.rapida ? ' · rápida' : '') + (almLeyendo ? ' · leyendo almacén' : almErr ? ' · almacén sin leer' : '') : 'Sin datos';
   $('bar').style.width = cargando && total ? Math.round(fin / total * 100) + '%' : '0';
   const a = sesionMala ? 'Sesión de ATGO caducada. Pulsa ⋮, «Volver a ATGO», inicia sesión y abre de nuevo Despacho.' : aviso || (!cargando && fallos ? plural(fallos, 'técnico') + ' sin actualizar: pulsa ⟳' : '');
   $('av').hidden = !a; $('av').textContent = a;
@@ -1044,7 +1052,7 @@ function aplicarAsignacion(r, d) {
 function cerrarFicha() { const f = $('fi'); f.hidden = true; f.dataset.k = ''; f.innerHTML = ''; }
 function abrirMenu() {
   const m = $('me');
-  m.innerHTML = `<div class="hoja" role="dialog" aria-label="Opciones"><h3>Perfil</h3><div class="perf">${PERFILES.map(p => `<button class="${E.perfil === p ? 'on' : ''}" data-a="perfil" data-v="${p}">${p}</button>`).join('')}</div><h3>Carga</h3><div class="perf">${[['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']].map(([v, t]) => `<button class="${PA.modo === v ? 'on' : ''}" data-a="modo" data-v="${v}">${t}</button>`).join('')}</div><div class="m">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div><div class="dos"><label class="lb">Jornada desde<input type="time" data-j="0" value="${esc(PA.jornada[0])}"></label><label class="lb">Hasta<input type="time" data-j="1" value="${esc(PA.jornada[1])}"></label></div><h3>Deslizar en Actividad</h3><div class="dos">${['izq', 'der'].map(l => `<label class="lb">${l === 'izq' ? '← A la izquierda' : 'A la derecha →'}<select data-d="${l}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div><button class="fila" data-a="completa">Cargar todo ahora</button><button class="fila" data-a="salir">Volver a ATGO</button><button class="fila" data-a="borrar">Borrar los datos de este móvil</button><button class="fila" data-a="cmenu">Cerrar</button><div class="m" style="text-align:center">Despacho móvil ${MOVIL_VERSION}</div></div>`;
+  m.innerHTML = `<div class="hoja" role="dialog" aria-label="Opciones"><h3>Perfil</h3><div class="perf">${PERFILES.map(p => `<button class="${E.perfil === p ? 'on' : ''}" data-a="perfil" data-v="${p}">${p}</button>`).join('')}</div><h3>Carga</h3><div class="perf">${[['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']].map(([v, t]) => `<button class="${PA.modo === v ? 'on' : ''}" data-a="modo" data-v="${v}">${t}</button>`).join('')}</div><div class="m">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div><div class="dos"><label class="lb">Jornada desde<input type="time" data-j="0" value="${esc(PA.jornada[0])}"></label><label class="lb">Hasta<input type="time" data-j="1" value="${esc(PA.jornada[1])}"></label></div><h3>Deslizar en Actividad</h3><div class="dos">${['izq', 'der'].map(l => `<label class="lb">${l === 'izq' ? '← A la izquierda' : 'A la derecha →'}<select data-d="${l}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div><button class="fila" data-a="completa">Cargar todo ahora</button><button class="fila" data-a="salir">Volver a ATGO</button><button class="fila" data-a="borrar">Borrar los datos de este móvil</button><button class="fila" data-a="cmenu">Cerrar</button><div class="m" style="text-align:center">Despacho móvil ${MOVIL_VERSION}<br>${esc(almResumen())}</div></div>`;
   m.hidden = false;
 }
 function salir() { marcarVisto(); clearInterval(reloj); window.removeEventListener('popstate', atras, true); document.removeEventListener('visibilitychange', alVolver); host.remove(); document.documentElement.style.overflow = ''; delete window.__despachoMovil; }
@@ -1126,5 +1134,5 @@ document.documentElement.style.overflow = 'hidden';
 (document.body || document.documentElement).appendChild(host);
 window.__despachoMovil = { mostrar() { host.style.display = ''; }, salir };
 pintar();
-if (Date.now() - E.at > AL_VOLVER_MS) cargar();
+if (Date.now() - E.at > AL_VOLVER_MS) cargar(); else cargarAlmacen();   // con datos recientes, el almacén se lee igual si no está al día
 })();
