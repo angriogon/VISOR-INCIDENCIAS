@@ -256,7 +256,7 @@ async function asignarMarcadas() {
 }
 // ---- Cliente en corto (Sin asignar): «CARREFOUR» en lugar de «CENTROS COMERCIALES CARREFOUR, S.A.» ----
 // Los nombres que pone el usuario (tecCfg.clientes, por nombre normalizado) mandan sobre estos
-const CLIENTES_CORTOS = [[/CARREFOUR/, 'CARREFOUR'], [/TRANSGOURMET/, 'TRANSGOURMET'], [/ENCUENTRO MODAS/, 'EMO'], [/SEPHORA/, 'SEPHORA']];
+const CLIENTES_CORTOS = [[/CARREFOUR/, 'CARREFOUR'], [/TRANSGOURMET/, 'TRANSGOURMET'], [/ENCUENTRO MODAS/, 'EMO'], [/SEPHORA/, 'SEPHORA'], [/AMAYA/, 'AMAYA']];
 const CLI_MAX = 14;   // más largo que esto, sin nombre corto: se avisa para ponerle uno
 const cliClave = d => norm(d).toUpperCase();
 function clienteCorto(desc) {
