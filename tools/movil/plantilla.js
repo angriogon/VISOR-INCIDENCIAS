@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.9.1';
+const MOVIL_VERSION = '1.10.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -21,7 +21,7 @@ const ESTADOS_INC = ['PRESENCIAL', 'FUERA DE MANTENIMIENTO', 'PTE. MOVER MATERIA
 const enInc = r => ESTADOS_INC.some(e => norm(e) === norm(r.estado));
 // El hilo de cada incidencia solo se vuelve a leer si hace falta: visita de hoy en PRESENCIAL (progreso), cambió el estado o el técnico, o tiene más de 6 h
 const HILO_MAX_MS = 6 * 3600000;
-const hiloAlDia = (r, hoy, ahora) => { const d = E.der[r.key]; return !!d && d.e === r.estado && d.o === r.operario && !(r.fVisita === hoy && esPresencial(r)) && ahora - (d.at || 0) < HILO_MAX_MS; };
+const hiloAlDia = (r, hoy, ahora) => { const d = E.der[r.key]; return !!d && 'com' in d && d.e === r.estado && d.o === r.operario && !(r.fVisita === hoy && esPresencial(r)) && ahora - (d.at || 0) < HILO_MAX_MS; };
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 // ---- Copias (no editar aquí) ----
@@ -209,9 +209,11 @@ function deducir(r, items) {
   const orden = items.slice().sort((a, b) => a.ts - b.ts), hoy = iso(), tec = cleanInitials(r.operario);
   let prog = null;
   orden.forEach(i => { if (!i.ts || iso(new Date(i.ts)) !== hoy) return; const m = /el usuario (\S+) ha (finalizado|iniciado) el ticket/i.exec(i.t || ''); if (m && cleanInitials(m[1]) === tec) prog = /^fin/i.test(m[2]) ? 'd' : 'c'; });
-  const mot = orden.map(i => i.t.replace(/\s+/g, ' ').trim()).find(t => t && !HILO_SISTEMA.some(re => re.test(t))) || '';
+  // Motivo (el primer mensaje que no es del sistema) y, para el almacén, los comentarios que siguen: el modelo suele llegar en uno
+  const uti = orden.map(i => i.t.replace(/\s+/g, ' ').trim()).filter(t => t && !HILO_SISTEMA.some(re => re.test(t))), mot = uti[0] || '';
+  const com = uti.slice(1).filter((t, i, a) => a.indexOf(t) === i).join(' · ').slice(-600);
   const c = caducidadHiloCalc({ items: orden });
-  return { cad: c ? { ts: c.ts, conHora: c.conHora } : null, prog, mot: mot.slice(0, 500), camb: cambiosDe(orden, Date.now() - ACT_DIAS * 86400000) };
+  return { cad: c ? { ts: c.ts, conHora: c.conHora } : null, prog, mot: mot.slice(0, 500), com, camb: cambiosDe(orden, Date.now() - ACT_DIAS * 86400000) };
 }
 async function leerHilo(k) {
   const [p, s, c] = k.split('/');
@@ -282,8 +284,8 @@ function almResumen() {
 // Material de una incidencia: el modelo sale del motivo de apertura (lo deducido del hilo en la carga)
 function matM(r) {
   if (!almFresco() || !r) return null;
-  const mot = (E.der[r.key] || {}).mot || '', k = r.key + '|' + AG.at + '|' + mot.length;
-  if (!(k in almMemoM)) almMemoM[k] = almCruce([r.referencia, mot, r.tipo].filter(Boolean).join(' · '));
+  const d = E.der[r.key] || {}, mot = d.mot || '', com = d.com || '', k = r.key + '|' + AG.at + '|' + mot.length + '|' + com.length;
+  if (!(k in almMemoM)) almMemoM[k] = almCruce([r.referencia, mot, com, r.tipo].filter(Boolean).join(' · '));
   return almMemoM[k];
 }
 // Quién lo tiene (del perfil): primero la zona de la incidencia, técnicos antes que operaciones y más unidades antes

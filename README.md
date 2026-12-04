@@ -75,6 +75,7 @@ En pantallas anchas, tres columnas (dos en portátil, una en tablet). Cada colum
 
 ### Sin asignar
 Visitas en PRESENCIAL que siguen en un operario comodín «PENDIENTE ASIGNAR». Van ordenadas por urgencia: primero las que caducan antes y después las más antiguas.
+- **Cliente en corto** y destacado delante de la sede (CARREFOUR, TRANSGOURMET, EMO, SEPHORA…); el nombre completo, al pasar el ratón. Si llega un cliente con nombre largo, un aviso arriba te pide ponerle un nombre corto; también se cambia pulsando el nombre. Se guarda en este equipo y va en la copia de seguridad.
 - **Técnico recomendado ★:** el que ya tiene otra incidencia en esa sede (📍) o el de su zona con menos carga. Cuenta mucho que ya vaya **cerca**: otra visita suya en la misma población o a menos de 25 km en los próximos 7 días («va a ALGECIRAS (10 km) el mié 2/12»); entonces se le propone para ese día y, al elegirlo, se pone esa fecha. Las distancias salen de las ubicaciones que guarda el mapa.
 - **Misma sede con visita:** si otra incidencia de esa sede ya tiene fecha, el aviso 📍 muestra técnico y día (p. ej. «DSG · vie 20/11»). Un clic pone ese técnico y esa fecha; si al confirmar eliges otro día, lo avisa en ámbar.
 - Los técnicos de Cádiz hacen **apoyo** en Ceuta y los de Málaga en Melilla.
@@ -98,17 +99,17 @@ Un bloque por técnico, agrupados por zona:
 
 ### Almacén
 El stock **en positivo** de los almacenes de ATGO, como un pequeño ERP de consulta (no cambia nada en ATGO).
-- **A la izquierda**, por zona: cada técnico con todos sus almacenes juntos (vankit, genérico o ASSDA) y los almacenes de operaciones. **Mi perfil** muestra tus zonas; **Todos**, el resto de España. Los almacenes de consumido, destruido o averías no salen. Arriba, **Siglas del técnico** filtra la lista (y la búsqueda).
+- **A la izquierda**, por provincia: primero sus almacenes de operaciones y debajo, con sangría, sus técnicos (cada uno con todos sus almacenes juntos: vankit, genérico…). Los técnicos que no son de ningún DSP (ASSDA y otros sin perfil) y Enlaza no salen. **Mi perfil** muestra tus zonas; **Todos**, el resto de España. Los almacenes de consumido, destruido o averías no salen. Arriba, **Siglas del técnico** filtra la lista (y la búsqueda).
 - **A la derecha**, lo que tiene el elegido, por categoría según el código del artículo:
   - **Herramientas y vestuario:** HERRA… (van kit básico), pesas PSA… y ropa de trabajo RL-….
   - **Onsite Carrefour:** CRF….
   - **Balanzas:** Bizerba (B + cifras), Epelsa (E + cifras) y Dibal (D…).
-  - **Vuela · Guadalinfo:** VUELA… · **VEIASA · ITV:** VEI…: artículos de los clientes Puntos Vuela y VEIASA, solo de Andalucía. Estas dos categorías solo salen en **DSP1**; en los demás perfiles van a Otros.
+  - **Vuela · Guadalinfo:** VUELA… · **VEIASA · ITV:** VEI… · **Amaya:** AMAYA…: artículos de los clientes Puntos Vuela, VEIASA y Amaya, solo de Andalucía. Estas categorías solo salen en **DSP1**; en los demás perfiles van a Otros.
   - **Otros:** el resto.
 - **Reponer:** con el **stock mínimo** que tiene cada artículo en ATGO, Despacho ve lo que está por debajo (también lo que está a 0). El botón **Reponer** de arriba lista los técnicos y almacenes de tu perfil con lo que les falta; en la lista, un número en ámbar; en cada técnico, el filtro **Reponer** con Uds, Mín y Falta (hasta el máximo, si lo tiene). Pulsa un artículo para ver quién lo tiene.
 - La tabla se ordena pulsando **Artículo**, **Código**, **Almacén** o **Uds** (otro clic invierte el orden). Pulsa un artículo para ver quién más lo tiene.
 - **Buscar** un artículo, un código o un modelo (con o sin guiones: «4610-1NR» o «46101nr»): ves cada artículo y qué técnicos y almacenes lo tienen.
-- **Cruce con las incidencias:** Despacho lee del motivo de apertura la marca y el modelo (p. ej. «Pistola Datalogic GD4430») y lo busca en el **catálogo de ATGO** (todos los artículos dados de alta, tengan stock o no). En la **ficha › Resumen › Material**, por cada modelo:
+- **Cruce con las incidencias:** Despacho lee del motivo de apertura y de los comentarios del hilo la marca y el modelo (p. ej. «Pistola Datalogic GD4430» o «Balizadora Zebra, modelo ZD620») y lo busca en el **catálogo de ATGO** (todos los artículos dados de alta, tengan stock o no). En la **ficha › Resumen › Material**, por cada modelo:
   - **Equipo completo**, **Recambios** (cabezal, cristal, carcasa…) y **Cables y alimentación** (también los que citan el código del equipo, como «CABLE USB PARA CRF00054»), cada uno con sus unidades y quién lo tiene, del más cercano al más lejano. «Por la avería» marca el recambio que encaja con lo que describe el ticket.
   - **Genéricos de la marca · comprobar:** cables de esa marca sin modelo concreto.
   - Lo que no tiene stock sale con **Sin stock** en rojo. Si de ese modelo no hay nada, la ficha avisa con **SIN MATERIAL**: la incidencia se atiende igual (el técnico va a diagnosticar o a reparar sin cambiar el equipo). Si falta el equipo completo pero hay recambios, avisa en ámbar.

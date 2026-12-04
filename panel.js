@@ -254,16 +254,52 @@ async function asignarMarcadas() {
   const res = await asignarLote(items, 'Asignar sin asignar en ATGO');
   if (res && res.okKeys.length) quitarDeSinAsignar(res.okKeys);
 }
+// ---- Cliente en corto (Sin asignar): «CARREFOUR» en lugar de «CENTROS COMERCIALES CARREFOUR, S.A.» ----
+// Los nombres que pone el usuario (tecCfg.clientes, por nombre normalizado) mandan sobre estos
+const CLIENTES_CORTOS = [[/CARREFOUR/, 'CARREFOUR'], [/TRANSGOURMET/, 'TRANSGOURMET'], [/ENCUENTRO MODAS/, 'EMO'], [/SEPHORA/, 'SEPHORA']];
+const CLI_MAX = 14;   // más largo que esto, sin nombre corto: se avisa para ponerle uno
+const cliClave = d => norm(d).toUpperCase();
+function clienteCorto(desc) {
+  const d = String(desc || '').replace(/\s+/g, ' ').trim(), k = cliClave(d); if (!d) return { t: '', falta: false, k };
+  const propio = (tecCfg.clientes || {})[k]; if (propio) return { t: propio, falta: false, k };
+  const fijo = CLIENTES_CORTOS.find(([re]) => re.test(k)); if (fijo) return { t: fijo[1], falta: false, k };
+  // Sin nombre: sin la forma jurídica (S.A., S.L.U.…) ni «España» o «Ibérica»; si sigue siendo largo, se avisa
+  const t = d.toUpperCase().replace(/[,.]?\s*\b(S\.?\s?A\.?\s?U?|S\.?\s?L\.?\s?U?|S\.?\s?COOP|SOCIEDAD ANONIMA|SOCIEDAD LIMITADA)\b\.?/g, ' ')
+    .replace(/\b(ESPAÑA|ESPANA|IBERICA|IBÉRICA)\b/g, ' ').replace(/[,.·]+/g, ' ').replace(/\s+/g, ' ').trim() || d;
+  return { t, falta: t.length > CLI_MAX, k };
+}
+function clienteHtml(r) {
+  const c = clienteCorto(r.descCliente); if (!c.t) return '';
+  return `<button class="sa-cli${c.falta ? ' falta' : ''}" onclick="event.stopPropagation();nombrarCliente('${jsq(r.descCliente)}')" title="${esc(r.descCliente)}${c.falta ? ' · Sin nombre corto: pulsa para ponérselo' : ' · Pulsa para cambiar el nombre corto'}">${esc(c.t)}</button>`;
+}
+// Clientes de la lista con nombre largo y sin nombre corto: aviso encima de Sin asignar
+function clientesSinNombreHtml(lista) {
+  const v = new Map(); lista.forEach(r => { const c = clienteCorto(r.descCliente); if (c.falta && !v.has(c.k)) v.set(c.k, r.descCliente); });
+  if (!v.size) return '';
+  return `<div class="sa-cli-aviso">${ico('alerta')}<span>${v.size === 1 ? 'Un cliente sin nombre corto' : v.size + ' clientes sin nombre corto'}:</span>${[...v.values()].map(d => `<button class="lnk" onclick="nombrarCliente('${jsq(d)}')" title="Ponerle un nombre corto">${esc(d)}</button>`).join('')}</div>`;
+}
+async function nombrarCliente(desc) {
+  const c = clienteCorto(desc), actual = (tecCfg.clientes || {})[c.k] || (c.falta ? '' : c.t);
+  setTimeout(() => { const i = document.getElementById('cliCorto'); if (!i) return; i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') document.getElementById('mdSi').click(); }; });
+  const ok = await confirmar(`<b>Nombre corto del cliente</b><div class="cli-nota">${esc(desc)}</div>
+    <input id="cliCorto" class="cli-inp" maxlength="20" value="${esc(actual)}" placeholder="p. ej. EMO" autocomplete="off" spellcheck="false">
+    <div class="cli-nota">Sale en Sin asignar en lugar del nombre completo. Vacío: vuelve al nombre por defecto.</div>`, 'Guardar');
+  const i = document.getElementById('cliCorto'), t = i ? i.value.replace(/\s+/g, ' ').trim().toUpperCase() : '';
+  if (!ok) return;
+  const m = { ...(tecCfg.clientes || {}) }; if (t) m[c.k] = t; else delete m[c.k];
+  tecCfg.clientes = m; saveTec(); renderSin(); toast(t ? 'Cliente: ' + t : 'Nombre corto quitado');
+}
 function sinFila(r, enBuzon) {
   const k = tkey(r), mia = esMiZonaPool(r), mot = motivoTexto(k), act = actualizado(r);
   const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
   const rec = recomendar(r, hoy) || [];   // zona conocida: recomendados primero; si no, "Elige técnico…"
-  const lugar = [r.poblacion, r.provincia].filter(Boolean).join(', ') || r.domicilio || '';
+  // Población y provincia una sola vez si coinciden («MALAGA, MALAGA» → «MALAGA»)
+  const lugar = [...new Set([r.poblacion, r.provincia].filter(Boolean).map(x => String(x).trim()))].filter((x, i, a) => !i || norm(x) !== norm(a[0])).join(', ') || r.domicilio || '';
   const e = sinElec[k] || {};
   return `<div class="sa-row${mia ? '' : ' otra'}${e.on ? ' marcada' : ''}${olvidada(r) ? ' olvidada' : ''}" data-key="${esc(k)}" title="${esc(mot || '')}">
     <span class="sa-num"><input type="checkbox" class="sa-ck" id="sa-ck-${esc(k)}" ${e.on ? 'checked' : ''} onchange="if(this.checked&&!document.getElementById('sa-op-${jsq(k)}').value){this.checked=false;toast('Elige primero el técnico');return}sinSet('${jsq(k)}','on',this.checked);this.closest('.sa-row').classList.toggle('marcada',this.checked)" aria-label="Marcar para asignar">${numHtml(r)}</span>
     <span class="sa-zona${mia ? ' mia' : ''}">${esc(zonaPool(r))}</span>
-    <span class="sa-tx"><b>${esc(r.descSede || '—')}</b> · ${esc(r.descCliente || '')} · ${esc(lugar)}${mot ? ` · <i>${esc(mot.slice(0, 90))}</i>` : ''}</span>
+    <span class="sa-tx">${clienteHtml(r)}<b>${esc(r.descSede || '—')}</b> · ${esc(lugar)}${mot ? ` · <i>${esc(mot.slice(0, 90))}</i>` : ''}</span>
     <span class="sa-badges">${almSinHtml(r)}${olvidoBadge(r)}${cadBadge(r)}${reincBadge(r)}</span>
     <span class="sa-act">${act ? esc(cuando(act)) : ''}</span>
     <span class="sa-acc">${sedeSugerirHtml(r, k)}<select id="sa-op-${esc(k)}" data-k="${esc(k)}" onfocus="completarSelect(this)" onmousedown="completarSelect(this)" onchange="sinSet('${jsq(k)}','op',this.value)" title="Cualquier técnico de cualquier perfil. Primero los recomendados de su zona (misma sede o menos visitas hoy)">${opcionesCortas(rec, e.op || '', !rec.length)}</select>
@@ -344,7 +380,7 @@ function renderSin() {
       ${sinVista !== 'buzon' ? `<span class="seg mini">${[['mia', sinVista === 'asig' ? 'Mi zona' : `Mi zona · ${L.mias.length}`], ['todas', 'Todas las zonas']].map(([v, l]) => `<button class="segb${sinFiltro === v ? ' on' : ''}" onclick="sinFiltro='${v}';renderSin()">${l}</button>`).join('')}</span>` : ''}</div></div>
     <div class="dnote" style="margin:0">${sinVista === 'asig' ? 'Lo que ha salido de «PENDIENTE ASIGNAR»: a qué técnico y para qué día, quién lo asignó y qué proponía el piloto. Márcalo como revisado con ✓.' : 'Visitas en PRESENCIAL que siguen en un operario «PENDIENTE ASIGNAR». Las más urgentes arriba: primero las que caducan antes y, después, las más antiguas. Al asignarse pasan a «Asignadas».'}</div>
     ${sinVista === 'asig' ? asigHtml() : !poolCargado ? '<div class="empty">Esperando la próxima actualización de ATGO.</div>'
-      : lista.length ? `${sinAsignables().length ? '<div class="sa-barra" id="saBarra"></div>' : ''}<div class="sa-list">${lista.map(r => sinFila(r, sinVista === 'buzon')).join('')}</div>`
+      : lista.length ? `${clientesSinNombreHtml(lista)}${sinAsignables().length ? '<div class="sa-barra" id="saBarra"></div>' : ''}<div class="sa-list">${lista.map(r => sinFila(r, sinVista === 'buzon')).join('')}</div>`
       : `<div class="empty">${sinVista === 'buzon' ? 'El buzón está vacío.'
           : sinFiltro === 'mia' && L.pend.length ? `<h2>Ninguna pendiente en tu zona</h2><div>Hay ${plural(L.pend.length, 'visita')} sin asignar en otras zonas.</div><div class="acts" style="justify-content:center;margin-top:10px"><button class="btn" onclick="sinFiltro='todas';renderSin()">Ver todas las zonas</button></div>`
           : 'No hay visitas pendientes de asignar en ninguna zona.'}</div>`}

@@ -9,18 +9,19 @@ let almProg = null, almError = '', almPedidoAt = 0;
 let almVer = { q: '', sel: '', todos: false, tipo: 'todo', cat: '', tec: '', orden: 'cat', asc: true };   // estado de la pantalla (no se guarda)
 
 // ---- Categorías por el código del artículo (como se trabaja en la compañía) ----
-const ALM_CATS = [['herra', 'Herramientas y vestuario'], ['crf', 'Onsite Carrefour'], ['bal', 'Balanzas'], ['vuela', 'Vuela · Guadalinfo'], ['vei', 'VEIASA · ITV'], ['otros', 'Otros']];
+const ALM_CATS = [['herra', 'Herramientas y vestuario'], ['crf', 'Onsite Carrefour'], ['bal', 'Balanzas'], ['vuela', 'Vuela · Guadalinfo'], ['vei', 'VEIASA · ITV'], ['amaya', 'Amaya'], ['otros', 'Otros']];
 const ALM_CAT_LAB = Object.fromEntries(ALM_CATS);
 const ALM_REP_TIT = 'Artículos con stock mínimo en ATGO que están por debajo: hay que reponerlos (hasta el máximo, si lo tiene)';
-const ALM_CAT_TIT = { herra: 'HERRA…: van kit básico del técnico, pesas de calibración (PSA…) y ropa de trabajo (RL-…)', crf: 'CRF…: proyecto ONSITE Carrefour', bal: 'B…, E… y D…: balanzas Bizerba, Epelsa y Dibal', vuela: 'VUELA…: Puntos Vuela y Guadalinfo (técnicos de Andalucía, DSP1)', vei: 'VEI…: VEIASA, ITV de Andalucía (técnicos de Andalucía, DSP1)', otros: 'El resto de códigos' };
+const ALM_CAT_TIT = { herra: 'HERRA…: van kit básico del técnico, pesas de calibración (PSA…) y ropa de trabajo (RL-…)', crf: 'CRF…: proyecto ONSITE Carrefour', bal: 'B…, E… y D…: balanzas Bizerba, Epelsa y Dibal', vuela: 'VUELA…: Puntos Vuela y Guadalinfo (técnicos de Andalucía, DSP1)', vei: 'VEI…: VEIASA, ITV de Andalucía (técnicos de Andalucía, DSP1)', amaya: 'AMAYA…: cliente Amaya, TPV y periféricos (técnicos de Andalucía, DSP1)', otros: 'El resto de códigos' };
 const almAndalucia = () => typeof PERFIL === 'undefined' || PERFIL === 'DSP1';
 function almCat(cod) {
   const c = String(cod || '').trim().toUpperCase();
   if (/^HERRA|^PSA\d|^RL-/.test(c)) return 'herra';
   if (/^CRF/.test(c)) return 'crf';
-  // Puntos Vuela (y Guadalinfo) y VEIASA son clientes solo de Andalucía: su categoría solo la ve DSP1, que gestiona Andalucía
+  // Puntos Vuela (y Guadalinfo), VEIASA y Amaya son clientes solo de Andalucía: su categoría solo la ve DSP1, que gestiona Andalucía
   if (/^VUELA/.test(c)) return almAndalucia() ? 'vuela' : 'otros';
   if (/^VEI/.test(c)) return almAndalucia() ? 'vei' : 'otros';
+  if (/^AMAYA/.test(c)) return almAndalucia() ? 'amaya' : 'otros';
   // Bizerba (B + cifras), Epelsa (E + cifras) y Dibal (D…); ENG, EW o BP son licencias y cuotas, no balanzas
   if (/^[BE]\d|^D/.test(c)) return 'bal';
   return 'otros';
@@ -45,7 +46,7 @@ const TICKET_FAMILIAS = [
   ['pago', /PIN ?PAD|DAT[AÁ]FONO/], ['impresion', /IMPRESOR|NO IMPRIME|CABEZAL|RODILLO/],
   ['equipos', /\bPC\b|ORDENADOR|MONITOR|PANTALLA|\bTPV|CAPTURADOR|\bPDA|TERMINAL|TABLET|TECLADO/], ['red', /SWITCH|ROUTER|\bAP\b|PUNTO DE ACCESO|WIFI|SIN RED|TEL[EÉ]FONO/],
 ];
-const ALM_MARCAS = ['DATALOGIC', 'MAGELLAN', 'GRYPHON', 'SYMBOL', 'ZEBRA', 'HONEYWELL', 'TOSHIBA', 'IBM', 'EPSON', 'BIZERBA', 'DIBAL', 'HP', 'LENOVO', 'DELL', 'WINCOR', 'NIXDORF', 'DIEBOLD', 'APG', 'STAR', 'METAPACE', 'NEWLAND', 'YEALINK', 'ARUBA', 'CISCO', 'TP-LINK', 'POSIFLEX', 'ELO', 'METTLER', 'EPELSA', 'SUNMI', 'INGENICO', 'VERIFONE', 'CITIZEN', 'BIXOLON', 'SAMSUNG', 'ZKTECO'];
+const ALM_MARCAS = ['DATALOGIC', 'MAGELLAN', 'GRYPHON', 'SYMBOL', 'ZEBRA', 'HONEYWELL', 'TOSHIBA', 'IBM', 'EPSON', 'BIZERBA', 'DIBAL', 'HP', 'LENOVO', 'DELL', 'WINCOR', 'NIXDORF', 'DIEBOLD', 'APG', 'STAR', 'METAPACE', 'NEWLAND', 'YEALINK', 'ARUBA', 'CISCO', 'TP-LINK', 'POSIFLEX', 'ELO', 'METTLER', 'EPELSA', 'SUNMI', 'INGENICO', 'VERIFONE', 'CITIZEN', 'BIXOLON', 'SAMSUNG', 'ZKTECO', 'APPROX', 'LOGITECH', 'EWENT'];
 // Recambios que apunta la avería descrita (se marcan «por la avería» y van primero)
 const ALM_PIEZAS = [[/NO IMPRIME|IMPRIME MAL|CABEZAL|LATERAL|BORROS|DESVA/, /CABEZAL/], [/RODILLO|ATASC|NO SACA|NO AVANZA|PAPEL/, /RODILLO|MUELLE ARRASTRE|RECOGEDOR/],
   [/CABLE|HOLGURA|SE SALE|PELADO/, /CABLE/], [/NO ENCIENDE|NO CARGA|ALIMENTA|FUENTE/, /FUENTE|F\.?\s?A\.|ALIMENT|CARGADOR|BATER/], [/CUNA|BASE/, /CUNA|BASE/],
@@ -62,7 +63,8 @@ function almInfo(cod, des) {
   const ciudadDe = () => { const m = D.match(/(?:OPERACIONES|GENERICO(?:\s+\d+)?)\s+([A-Z ]+?)(?:\s*\(.*)?$/); return m ? m[1].trim() : ''; };
   const ciudad = ciudadDe();
   const grupoDe = (op) => { const z = op && (ZONAS_BASE.find(x => x.ops.includes(op)) || {}).nombre; return z && z !== 'DISPATCHER' ? z : (ciudad && zonaDeTexto(ciudad)) || (ciudad ? ciudad : 'OTROS'); };
-  if (!d || /NULO|DESTRUID|CONSUMID|AVERIA|LLEGADAS/.test(D)) return { cod, des: d || cod, tipo: 'otro', ops: [], clase: 'Otros', ciudad, grupo: ciudad ? (zonaDeTexto(ciudad) || ciudad) : 'OTROS' };
+  // Enlaza no pertenece a ningún DSP: como los consumidos o destruidos, no cuenta
+  if (!d || /NULO|DESTRUID|CONSUMID|AVERIA|LLEGADAS|ENLAZA/.test(D)) return { cod, des: d || cod, tipo: 'otro', ops: [], clase: 'Otros', ciudad, grupo: ciudad ? (zonaDeTexto(ciudad) || ciudad) : 'OTROS' };
   const m = d.match(/^([A-ZÑ]{2,6}(?:\s*\/\s*[A-ZÑ]{2,6})*)\s*,\s*(.+)$/);
   if (m) {
     const ops = m[1].split('/').map(s => cleanInitials(s)).filter(Boolean), r = almNorm(m[2]);
@@ -76,9 +78,11 @@ const almTitulo = a => a.tipo === 'tec' ? a.ops.join(' / ') : a.des.replace(/^AL
 function almNombreOp(op) { const n = (perfilCfg.nomina[op] || {}).n; if (n) return n; const r = rows.find(x => cleanInitials(x.operario) === op && x.desOperario); return r ? nombreTecnico(r) : ''; }
 
 // ---- Datos ----
+// Técnicos que no están en ningún perfil (DSP) ni en la nómina: su almacén no cuenta, como los consumidos o destruidos
+function almSinDsp(a) { return a.tipo === 'tec' && !a.ops.some(op => TODOS_OPS.includes(op)) ? { ...a, tipo: 'otro', clase: 'Sin DSP' } : a; }
 function almPoner(d) {
   const alms = {}, porOp = {};
-  Object.entries(d.almacenes || {}).forEach(([c, des]) => { alms[c] = almInfo(c, des); });
+  Object.entries(d.almacenes || {}).forEach(([c, des]) => { alms[c] = almSinDsp(almInfo(c, des)); });
   const lineas = [], porArt = {}, reponer = [];
   (d.filas || []).forEach(f => {
     const [a, c, desArt, n, r, s, min, max] = f;
@@ -136,8 +140,10 @@ function almRepintar(datosNuevos) {
 let almMemo = {};
 function almTextoTicket(r) {
   const k = tkey(r), u = hiloUtil(k);
+  // La apertura primero y después los comentarios del hilo (el modelo suele llegar en uno: «Balizadora Zebra, modelo ZD620»)
   const ap = u && (u.utiles.find(i => /Apertura de incidencia/i.test(i.tn)) || u.utiles[0]);
-  return [r.referencia, ap && ap.tn, r.tipo].filter(Boolean).join(' · ');
+  const com = u ? u.utiles.filter(i => i !== ap).map(i => i.tn) : [];
+  return [r.referencia, ap && ap.tn, ...com, r.tipo].filter(Boolean).join(' · ').slice(0, 4000);
 }
 function almModelos(txt) {
   let t = ' ' + almNorm(txt).replace(ALM_MAGELLAN, 'MAGELLAN') + ' ';
@@ -408,8 +414,10 @@ function renderAlmacen() {
   const ordenG = Object.keys(grupos).sort((a, b) => ((zonasPerfil.indexOf(a) + 1 || 99) - (zonasPerfil.indexOf(b) + 1 || 99)) || a.localeCompare(b));
   if (almVer.sel && !ent[almVer.sel]) almVer.sel = '';
   const sel = almVer.sel ? ent[almVer.sel] : null;
-  const izq = ordenG.length ? ordenG.map(g => `<div class="alm-g">${esc(g)}<span>${grupos[g].length}</span></div>` + grupos[g].sort((a, b) => (a.tipo === 'tec' ? 0 : 1) - (b.tipo === 'tec' ? 0 : 1) || a.titulo.localeCompare(b.titulo)).map(e => `<button class="alm-it${almVer.sel === e.id ? ' on' : ''}${e.tipo === 'ope' ? ' ope' : ''}${e.op && TECNICOS.includes(e.op) ? ' mio' : ''}" onclick="almVer.sel='${jsq(e.id)}';almVer.cat='';renderAlmacen()">
-      <span class="alm-it-t"><b>${esc(e.titulo)}</b><small>${esc(e.op ? (almNombreOp(e.op) || e.alms.map(a => a.clase).join(' · ')) : e.alms[0].clase + ' · ' + e.alms[0].cod)}</small></span>${e.rep.length ? `<i class="alm-rep" title="${e.rep.length} ${e.rep.length === 1 ? 'artículo' : 'artículos'} por debajo del mínimo: reponer">${e.rep.length}</i>` : ''}<em>${q.length ? e.hits + '<small>/' + e.n + '</small>' : e.n}</em></button>`).join('')).join('')
+  // Por provincia: primero sus almacenes de operaciones (central, local, operaciones, genérico) y debajo sus técnicos
+  const ordenOpe = e => ['Central', 'Local', 'Principal', 'Operaciones', 'Almacén', 'Genérico'].indexOf(e.alms[0].clase);
+  const izq = ordenG.length ? ordenG.map(g => { const conOpe = grupos[g].some(e => e.tipo !== 'tec'); return `<div class="alm-g">${esc(g)}<span>${grupos[g].length}</span></div>` + grupos[g].sort((a, b) => (a.tipo === 'tec' ? 1 : 0) - (b.tipo === 'tec' ? 1 : 0) || (a.tipo !== 'tec' && ordenOpe(a) - ordenOpe(b)) || a.titulo.localeCompare(b.titulo)).map(e => `<button class="alm-it${almVer.sel === e.id ? ' on' : ''}${e.tipo === 'ope' ? ' ope' : conOpe ? ' bajo' : ''}${e.op && TECNICOS.includes(e.op) ? ' mio' : ''}" onclick="almVer.sel='${jsq(e.id)}';almVer.cat='';renderAlmacen()">
+      <span class="alm-it-t"><b>${esc(e.titulo)}</b><small>${esc(e.op ? (almNombreOp(e.op) || e.alms.map(a => a.clase).join(' · ')) : e.alms[0].clase + ' · ' + e.alms[0].cod)}</small></span>${e.rep.length ? `<i class="alm-rep" title="${e.rep.length} ${e.rep.length === 1 ? 'artículo' : 'artículos'} por debajo del mínimo: reponer">${e.rep.length}</i>` : ''}<em>${q.length ? e.hits + '<small>/' + e.n + '</small>' : e.n}</em></button>`).join(''); }).join('')
     : `<div class="alm-nada">${tq && !Object.values(ent).some(pasaTec) ? 'Ningún técnico con «' + esc(almVer.tec) + '»' + (almVer.todos ? '' : ' en tu perfil') + '.' : q.length ? 'Nadie tiene «' + esc(almVer.q) + '»' + (almVer.todos ? '' : ' en tu perfil') + '.' : 'Sin almacenes con stock.'}</div>`;
   let der;
   // Reponer: técnicos y almacenes (de lo que ves) con artículos por debajo del stock mínimo de ATGO
