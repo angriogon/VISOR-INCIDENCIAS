@@ -1465,3 +1465,21 @@ button.alm-q:hover{border-color:var(--marca)}
 .alm-fi-q{margin-top:4px}
 .alm-q{padding:2px 8px}
 @media (max-width:900px){ .alm-tabla .tipo{display:none} .alm-kpis{gap:10px} }
+
+/* ---- Replanificar (1.61.0) ---- */
+.rp-win{width:min(900px,100%);max-height:88vh;overflow:auto}
+.rp-cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.rp-cab h2{margin:0 0 2px;font-size:17px}
+.rp-ctl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
+.rp-c select{margin-left:4px;font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.rp-ya{color:var(--warn);font-weight:600;display:inline-flex;gap:4px;align-items:center}
+.rp-tab{border-collapse:collapse;width:100%;font-size:13px}
+.rp-tab th{text-align:left;font-size:11px;color:var(--ink-faint);font-weight:600;padding:4px 8px;border-bottom:1px solid var(--line)}
+.rp-tab td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.rp-tab tr:not(.on) td{color:var(--ink-dim)}
+.rp-tab .rp-h{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.rp-s{font-size:11px;color:var(--ink-faint);margin-top:2px}
+.rp-sel{font:inherit;max-width:260px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.rp-pie{justify-content:flex-end;align-items:center}
+.rp-pie .hint{flex:1}
+@media (max-width:700px){ .rp-tab th:nth-child(4),.rp-tab td:nth-child(4){display:none} .rp-sel{max-width:160px} }

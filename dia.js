@@ -718,7 +718,7 @@ function equipoAvisos() {
     const l = ruta.filter(x => cleanInitials(x.op) === op);
     if (l.every(x => x.st === 'p')) out.push({ n: 'alta', op, t: `no ha iniciado ninguna de sus ${plural(l.length, 'visita')}`, k: tkey(l[0].r) });
   });
-  TECNICOS.forEach(op => { if (!noDisponible(op)) return; const l = rows.filter(r => cleanInitials(r.operario) === op); if (l.length) out.push({ n: 'alta', op, t: `${ausenciaTexto(op)} con ${plural(l.length, 'incidencia')} por reasignar`, go: 'inc' }); });
+  TECNICOS.forEach(op => { if (!noDisponible(op)) return; const l = rows.filter(r => cleanInitials(r.operario) === op); if (l.length) out.push({ n: 'alta', op, t: `${ausenciaTexto(op)} con ${plural(l.length, 'incidencia')} por reasignar`, go: 'inc', rp: replanDias(op).length > 0 }); });
   conflictos(todayStr()).forEach(c => out.push({ n: 'media', op: c.op, t: c.texto, k: c.keys[0] }));
   return out;
 }
@@ -728,7 +728,7 @@ function equipoHtml() {
   const libres = TECNICOS.filter(op => !noDisponible(op, man.M) && !rows.some(r => r.fVisita === f && esPresencial(r) && cleanInitials(r.operario) === op));
   const sinHora = rows.filter(r => r.fVisita === f && esPresencial(r) && TECNICOS.includes(cleanInitials(r.operario)) && !r.desdeHora).length;
   const faltan = man.lista.filter(x => x.n);
-  const avHtml = av.length ? `<ul class="eq-l">${av.map(a => `<li class="${a.n}"><button onclick="${a.k ? `openTicket('${jsq(a.k)}')` : "showTab('inc')"}"><b>${esc(a.op)}</b><span>${esc(a.t)}</span></button></li>`).join('')}</ul>`
+  const avHtml = av.length ? `<ul class="eq-l">${av.map(a => `<li class="${a.n}"><button onclick="${a.rp && puedePlanificar() ? `abrirReplanificar('${jsq(a.op)}')` : a.k ? `openTicket('${jsq(a.k)}')` : "showTab('inc')"}"${a.rp && puedePlanificar() ? ' title="Replanificar: repartir sus visitas entre los demás"' : ''}><b>${esc(a.op)}</b><span>${esc(a.t)}</span></button></li>`).join('')}</ul>`
     : `<div class="tarea-ok">${ico('ok')} Equipo en orden: sin visitas por empezar, solapes ni sobrecargas.</div>`;
   return `${libresHtml()}<div class="eq-card">${avHtml}</div>
     <div class="eq-card eq-man"><div class="eq-mh"><b>Mañana · ${esc(diaLargo(man.M))}</b><span>${plural(man.visitas, 'visita')}</span></div>

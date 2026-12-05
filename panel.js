@@ -686,6 +686,101 @@ async function asignarLote(items, titulo) {
   return { bien, okKeys, mal };
 }
 
+// ===== Replanificar: un técnico que no sale (o solo media jornada) y sus visitas de ese día pasan a otros =====
+// Propuesta con recomendar (zona, carga, sede, material…) sumando lo que ya lleva cada uno en este reparto; la cita
+// (fecha y hora) se mantiene: solo cambia el técnico. Se guarda por asignarLote (confirmación y comprobación).
+let replan = null;
+const REPLAN_TARDE = 14 * 60;   // la tarde empieza a las 14:00
+function replanDias(op) {
+  const d = [isoHoy(), isoHoy(nextWorkday())];
+  return d.filter(iso => replanVisitas(op, iso).length);
+}
+function replanVisitas(op, iso) {
+  const f = ddmmyyyy(parseIso(iso)), hoy = iso === isoHoy();
+  return sortByHora(rows.filter(r => r.operario === op && esPresencial(r) && r.fVisita === f && !(hoy && progresoHilo(tkey(r), op))));
+}
+// Las de la franja que falta van marcadas; las que no tienen hora, también (no se sabe cuándo son)
+function replanEnFranja(r, aus) {
+  const h = horaMin(r.desdeHora);
+  return h === 9999 || aus === 'd' || !aus || (aus === 'm' ? h < REPLAN_TARDE : h >= REPLAN_TARDE);
+}
+function replanMotivo(x, n, junto) {
+  if (!x) return '';
+  return [x.sede ? 'misma sede' : x.cerca ? cercaTexto(x.cerca) : '', junto ? 'misma población en este reparto' : '',
+    (x.carga + n ? plural(x.carga + n, 'visita') : 'libre') + ' ese día' + (n ? ` (${n} de este reparto)` : ''), x.apoyo ? 'apoyo' : ''].filter(Boolean).join(' · ') + recExtra(x);
+}
+function replanProponer() {
+  const { op, iso, aus } = replan, d = parseIso(iso), extra = {}, pobs = {};
+  replan.elec = {};
+  replanVisitas(op, iso).forEach(r => {
+    const k = tkey(r), pob = poblacionDe(r);
+    const rec = (recomendar(r, d) || []).filter(x => x.op !== op && !noDisponible(x.op, d));
+    const l = rec.map(x => { const junto = !!(pob && (pobs[x.op] || new Set()).has(pob)); return { ...x, junto, s: x.score + (extra[x.op] || 0) - (junto ? 3 : 0) }; }).sort((a, b) => a.s - b.s);
+    const m = l[0];
+    if (m) { extra[m.op] = (extra[m.op] || 0) + 1; (pobs[m.op] = pobs[m.op] || new Set()).add(pob); }
+    replan.elec[k] = { op: m ? m.op : '', on: !!m && replanEnFranja(r, aus), rec, motivo: m ? replanMotivo(m, extra[m.op] - 1, m.junto) : 'Sin recomendación en su zona: elige técnico' };
+  });
+}
+function abrirReplanificar(op, iso) {
+  if (!puedePlanificar()) { toast('Para replanificar, abre ATGO y espera a que conecte'); return; }
+  iso = iso || replanDias(op)[0] || isoHoy();
+  const d = parseIso(iso), parc = ausenciaParcial(op, d);
+  replan = { op, iso, aus: noDisponible(op, d) ? '' : parc ? parc.p : nomPuede(op) ? 'd' : '', ya: noDisponible(op, d) ? ausenciaTexto(op, d) : parc ? (parc.p === 'm' ? 'no está por la mañana' : 'no está por la tarde') : '' };
+  replanProponer(); renderReplan();
+}
+function replanCambiar(campo, v) {
+  if (campo === 'iso') { abrirReplanificar(replan.op, v); return; }
+  replan.aus = v;
+  replanVisitas(replan.op, replan.iso).forEach(r => { const e = replan.elec[tkey(r)]; if (e) e.on = !!e.op && replanEnFranja(r, v); });
+  renderReplan();
+}
+function replanElegir(k, campo, v) {
+  const e = replan.elec[k]; if (!e) return;
+  e[campo] = v;
+  if (campo === 'op') { e.on = !!v; const x = e.rec.find(y => y.op === v); e.motivo = x ? replanMotivo(x, 0, false) : v ? 'Elegido a mano' : 'Elige técnico'; }
+  renderReplan();
+}
+function renderReplan() {
+  const { op, iso, aus, ya } = replan, m = document.getElementById('modal'), vis = replanVisitas(op, iso);
+  const dias = [...new Set([isoHoy(), isoHoy(nextWorkday()), iso])].sort();
+  const n = vis.filter(r => { const e = replan.elec[tkey(r)]; return e && e.on && e.op; }).length;
+  const ausSel = ya ? `<span class="rp-ya">${ico('ausente')} ${esc(op)} ${esc(ya)}</span>`
+    : nomPuede(op) ? `<label class="rp-c">Marcar a ${esc(op)} como <select onchange="replanCambiar('aus', this.value)">${[['d', 'no disponible todo el día'], ['m', 'ausente por la mañana'], ['t', 'ausente por la tarde'], ['', 'disponible (no marcar)']].map(([v, t]) => `<option value="${v}"${v === aus ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`
+    : `<span class="hint">${esc(op)} es de ${esc(nomDsp(op))}: su ausencia se marca desde su DSP o COORD</span>`;
+  m.innerHTML = `<div class="md-box rp-win" role="dialog" aria-label="Replanificar a ${esc(op)}">
+    <div class="rp-cab"><div><h2>Replanificar a ${esc(op)}</h2><p class="hint">Sus visitas pasan a otros técnicos con la misma fecha y hora de cita. Propuesta según zona, carga, sede y material; puedes cambiarla.</p></div>
+      <button class="btn sm ghost" onclick="cerrarModal()" aria-label="Cerrar">✕</button></div>
+    <div class="rp-ctl"><div class="seg mini" role="group" aria-label="Día">${dias.map(x => `<button class="segb${x === iso ? ' on' : ''}" onclick="replanCambiar('iso','${x}')">${esc(fechaCorta(x) === 'hoy' ? 'Hoy' : fechaCorta(x))}</button>`).join('')}</div>${ausSel}</div>
+    ${vis.length ? `<table class="rp-tab"><thead><tr><th></th><th>Incidencia</th><th>Cita</th><th>Población</th><th>Pasa a</th></tr></thead><tbody>${vis.map(r => {
+      const k = tkey(r), e = replan.elec[k] || {}, c = clienteCorto(r.descCliente);
+      return `<tr class="${e.on && e.op ? 'on' : ''}"><td><input type="checkbox" aria-label="Incluir Nº ${esc(r.num)}"${e.on && e.op ? ' checked' : ''}${e.op ? '' : ' disabled'} onchange="replanElegir('${jsq(k)}','on',this.checked)"></td>
+        <td><b>Nº ${esc(r.num)}</b>${c.t ? ` <span class="sa-cli" title="${esc(r.descCliente)}">${esc(c.t)}</span>` : ''}<div class="rp-s">${esc(r.descSede || '')}</div></td>
+        <td class="rp-h">${esc(r.desdeHora ? r.desdeHora + (r.hastaHora ? '–' + r.hastaHora : '') : 'sin hora')}</td>
+        <td>${esc(String(r.poblacion || '').trim() || r.provincia || '')}</td>
+        <td><select class="rp-sel" data-k="${esc(k)}" onchange="replanElegir('${jsq(k)}','op',this.value)">${opcionesTecnico(e.rec, e.op, 'Elige técnico…', almOpsCon(r))}</select><div class="rp-s">${esc(e.motivo || '')}</div></td></tr>`;
+    }).join('')}</tbody></table>` : `<div class="empty"><h2>Sin visitas pendientes</h2><div>${esc(op)} no tiene visitas presenciales sin empezar ese día.</div></div>`}
+    <div class="acts rp-pie"><span class="hint">${aus && !ya ? `Se marcará a ${esc(op)} en ⚙ › Técnicos al guardar.` : ''} Cada cambio se comprueba en ATGO; si alguno falla, los demás siguen.</span>
+      <button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn pri" onclick="replanAplicar()"${n || (aus && !ya) ? '' : ' disabled'}>${n ? 'Reasignar ' + plural(n, 'visita') : 'Solo marcar la ausencia'}</button></div>
+  </div>`;
+  m.hidden = false;
+  m.querySelectorAll('.rp-sel').forEach(s => { const o = s.querySelector(`option[value="${CSS.escape(op)}"]`); if (o) o.remove(); });
+}
+function replanMarcarAusencia() {
+  const { op, iso, aus, ya } = replan; if (!aus || ya || !nomPuede(op)) return false;
+  const n = nomDato(op);
+  n.vac = [...(n.vac || []).filter(v => v.h >= isoHoy()), { d: iso, h: iso, ...(aus !== 'd' ? { p: aus } : {}) }].sort((a, b) => a.d < b.d ? -1 : 1);
+  guardarPerfiles(); refreshVisible();
+  return true;
+}
+async function replanAplicar() {
+  const { op, iso } = replan;
+  const items = replanVisitas(op, iso).map(r => ({ k: tkey(r), e: replan.elec[tkey(r)] })).filter(x => x.e && x.e.on && x.e.op && x.e.op !== op).map(x => ({ key: x.k, codOpe: x.e.op }));
+  if (!items.length) { if (replanMarcarAusencia()) { cerrarModal(); toast(`${op} marcado como ausente el ${fechaCorta(iso)}`); } return; }
+  const res = await asignarLote(items, `Replanificar a ${op} · ${fechaCorta(iso)}`);
+  if (!res) { renderReplan(); return; }   // canceló la confirmación: vuelve a la propuesta
+  if (replanMarcarAusencia()) toast(`${res.bien}/${items.length} visitas reasignadas · ${op} marcado como ausente el ${fechaCorta(iso)}`);
+}
+
 // ===== Secciones plegables de Mi día =====
 const PLIEGUE_DEF = { secNov: false, gAhora: false, gPor: false, gRiesgo: false, gPend: false, gEquipo: false, gSeg: false };   // abiertas por defecto; el resto (tareas), plegadas
 function plegada(id) { return id in pliegues ? pliegues[id] : !(id in PLIEGUE_DEF); }

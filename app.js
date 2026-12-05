@@ -601,7 +601,7 @@ function render(){
   const todosOps = [...new Set([...Object.keys(byOp), ...Object.keys(rutaOp)])];
   const ausentes = todosOps.filter(op => noDisponible(op) && !ZONAS.some(z => z.dispatcher && z.ops.includes(op)));
   const ops = verAusentes ? todosOps : todosOps.filter(op => !ausentes.includes(op));
-  const ausHtml = ausentes.length ? `<div class="aus-aviso">${ico('ausente')} <span>${plural(ausentes.length, 'técnico')} no disponible${ausentes.length === 1 ? '' : 's'} (${esc(ausentes.map(op => op + ' ' + ausenciaTexto(op)).join(' · '))}) con ${plural(ausentes.reduce((n, op) => n + (byOp[op] || []).length, 0), 'incidencia')} por reasignar</span><button class="btn sm" onclick="verAusentes=!verAusentes;render()">${verAusentes ? 'Ocultarlos' : 'Ver sus incidencias'}</button></div>` : '';
+  const ausHtml = ausentes.length ? `<div class="aus-aviso">${ico('ausente')} <span>${plural(ausentes.length, 'técnico')} no disponible${ausentes.length === 1 ? '' : 's'} (${esc(ausentes.map(op => op + ' ' + ausenciaTexto(op)).join(' · '))}) con ${plural(ausentes.reduce((n, op) => n + (byOp[op] || []).length, 0), 'incidencia')} por reasignar</span>${puedePlanificar() ? ausentes.filter(op => replanDias(op).length).slice(0, 6).map(op => `<button class="btn sm" onclick="abrirReplanificar('${jsq(op)}')">Replanificar ${esc(op)}</button>`).join('') : ''}<button class="btn sm" onclick="verAusentes=!verAusentes;render()">${verAusentes ? 'Ocultarlos' : 'Ver sus incidencias'}</button></div>` : '';
   renderedOps = ops;
   if (!ops.length){ panel.innerHTML = `<div class="empty"><h2>Nada con este filtro</h2>${filtroActivo() || zonaSel ? `<div class="acts" style="justify-content:center;margin-top:10px"><button class="btn" onclick="filtroInc={est:'',cad:false,q:''};zonaSel=null;renderFilters();render()">Quitar filtros</button></div>` : '<div>Este perfil no tiene incidencias abiertas ahora mismo.</div>'}</div>`; return; }
 
@@ -629,6 +629,7 @@ function tecRow(op, items, ruta, esDisp){
   const enRuta = new Set(ruta.map(x => tkey(x.r)));
   // Resto: agrupadas por estado (en el orden de ESTADOS) y, dentro de cada estado, por fecha de visita (ordenVisita)
   const hoyT = parseEs(todayStr()).getTime();
+  const rp = !esDisp && puedePlanificar() && replanDias(op).length > 0;
   const resto = items.filter(r => !enRuta.has(tkey(r))).sort((a, b) => ordenEstado(a.estado) - ordenEstado(b.estado) || ordenVisita(a, b, hoyT));
   return `<div class="tg${isCol(op) ? ' collapsed' : ''}" data-op="${esc(op)}">
     <div class="tg-h" onclick="toggleGroup('${jsq(op)}')">
@@ -644,7 +645,7 @@ function tecRow(op, items, ruta, esDisp){
       <span class="chev">▾</span>
     </div>
     <div class="tg-b">
-      ${(!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio)) || (items.length && puedePlanificar()) ? `<div class="tg-acts">${!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio) ? `<button class="btn sm" onclick="abrirRuta('${jsq(op)}', todayStr())" title="GLS 9:00-10:00, citas con hora en su orden, sin hora a mediodía">Ruta de hoy en Maps</button>` : ''}${items.length && puedePlanificar() ? incSelBotonesHtml(op, items) : ''}</div>` : ''}
+      ${(!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio)) || (items.length && puedePlanificar()) ? `<div class="tg-acts">${rp ? `<button class="btn sm" onclick="abrirReplanificar('${jsq(op)}')" title="Si no sale (o solo media jornada): reparte sus visitas de ese día entre los demás, con la misma cita">Replanificar</button>` : ''}${!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio) ? `<button class="btn sm" onclick="abrirRuta('${jsq(op)}', todayStr())" title="GLS 9:00-10:00, citas con hora en su orden, sin hora a mediodía">Ruta de hoy en Maps</button>` : ''}${items.length && puedePlanificar() ? incSelBotonesHtml(op, items) : ''}</div>` : ''}
       ${tot ? `<div class="tg-l">Hoy · ${esc(diaLargo(new Date()))}</div>` + sortByHora(ruta.map(x => Object.assign({}, x.r, { _x: x }))).map(r => visitaHoyHtml(r._x)).join('') : ''}
       ${resto.length ? `<div class="tg-l">${tot ? 'Resto de incidencias' : 'Incidencias'}</div>` + porEstadoHtml(resto) : ''}
       ${esDisp ? '' : cerradasHtml(op)}

@@ -96,6 +96,7 @@ Un bloque por técnico, agrupados por zona:
 - **Filtros:** por zona, DSP, estado, «caducan en 24 h o vencidas» y texto. Los filtros se pueden guardar.
 - **🔁 Reincidencia:** el mismo equipo vuelve a fallar en 10 días, abierto o ya cerrado. El equipo se reconoce por el IT de la balanza, el elemento de ATGO o «caja N» con su aparato.
 - **Cerradas · últimos 15 días** en cada técnico.
+- **Replanificar** (con ATGO conectado): si un técnico no sale o solo trabaja media jornada, el botón de su tarjeta (también en el aviso de no disponibles y en Tu equipo de Mi día) abre sus visitas de hoy o del siguiente laborable y propone a quién pasar cada una: zona, carga, misma sede, material y lo que ya lleva cada uno en ese reparto. La fecha y la hora de la cita no cambian. Puedes cambiar el técnico o quitar visitas, y marcarlo como no disponible o ausente por la mañana o por la tarde (se anota en ⚙ › Técnicos). Se guarda con confirmación y comprobación.
 - **Seleccionar** (con ATGO conectado): marca varias incidencias pulsando la línea, por estado («Marcar todas») o todas las de un técnico, y abajo elige otro técnico y, si quieres, otra fecha de visita (vacía = cada una conserva la suya). Pide confirmación y comprueba cada ficha.
 
 ### Almacén
