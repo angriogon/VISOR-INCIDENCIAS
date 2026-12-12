@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.11.0';
+const MOVIL_VERSION = '1.12.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -49,6 +49,8 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 /*@f herramientas.js function caducidadHiloCalc(*/
 /*@f herramientas.js function cadNivel(*/
 /*@f herramientas.js function zonaDeTexto(*/
+/*@f herramientas.js function poblacionDe(*/
+/*@f panel.js function sedeKey(*/
 /*@l atgo-sync.js const ymdToEs =*/
 /*@l atgo-sync.js const hhmm =*/
 /*@f atgo-sync.js function proyectoDe(*/
@@ -355,6 +357,33 @@ function opsConM(r) {
   return s;
 }
 // Etiqueta de Sin asignar: modelo y quién lo tiene, o «Sin material en tu perfil»
+// Misma sede o población (como mismaSede/sedeVisitas de la PWA): técnicos disponibles con incidencias abiertas en esa sede
+// o en ese pueblo → [{ op, sede, pob, vis }], primero los de la sede. vis = su próxima visita allí (de hoy en adelante).
+const isoD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function cercanosM(r) {
+  if (!r || (!r.descSede && !poblacionDe(r))) return [];
+  const k = sedeKey(r), pob = poblacionDe(r), disp = new Set(ZONAS_BASE.filter(z => z.dispatcher).flatMap(z => z.ops)), hoy = isoD(new Date()), out = {};
+  filas().forEach(x => {
+    const op = cleanInitials(x.operario);
+    if (x.key === r.key || /^XXX/i.test(x.operario) || disp.has(op) || esCerrado(x.estado) || esCierre(x.estado)) return;
+    const s = !!(r.descSede && sedeKey(x) === k), p = !s && !!(pob && poblacionDe(x) === pob);
+    if (!s && !p) return;
+    const o = out[op] = out[op] || { op, sede: 0, pob: 0, vis: null };
+    if (s) o.sede++; else o.pob++;
+    const d = parseEs(x.fVisita), iso = d && isoD(d);
+    if (iso && iso >= hoy && (!o.vis || (s && !o.vis.s) || (s === o.vis.s && iso < o.vis.iso))) o.vis = { iso, s, f: iso === hoy ? 'hoy' : DIAS[d.getDay()].slice(0, 3) + ' ' + x.fVisita.slice(0, 5), h1: String(x.desdeHora || '').slice(0, 5), h2: String(x.hastaHora || '').slice(0, 5) };
+  });
+  return Object.values(out).filter(o => !noDisp(o.op)).sort((a, b) => b.sede - a.sede || b.pob - a.pob || (a.vis ? a.vis.iso : '9') .localeCompare(b.vis ? b.vis.iso : '9'));
+}
+const pueblo = r => String(r.poblacion || String(r.domicilio || '').split(',').pop()).trim().toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
+function cercanoTxt(o, r) {
+  return (o.sede ? 'misma sede' + (o.sede > 1 ? ' (' + o.sede + ' abiertas)' : '') : 'en ' + pueblo(r) + ' (' + plural(o.pob, 'abierta') + ')') + (o.vis ? ' · va ' + (o.vis.f === 'hoy' ? 'hoy' : 'el ' + o.vis.f) : '');
+}
+// Etiqueta en Sin asignar: quién ya va a esa sede o a ese pueblo
+function etiquetaSede(r) {
+  const c = cercanosM(r); if (!c.length) return '';
+  return `<div class="mat sede">📍 ${esc(c.slice(0, 2).map(o => o.op + ' ' + cercanoTxt(o, r)).join(' · '))}</div>`;
+}
 function etiquetaMat(r) {
   const m = matM(r), kit = m && m.kits[0]; if (!kit) return '';
   if (m.sinMaterial) return `<div class="mat sin">${esc(kit.modelo)} · Sin material en tu perfil</div>`;
@@ -617,7 +646,7 @@ h2.hu{color:var(--rojo)}
 .hoja{max-height:92%;overflow:auto}.lista{display:grid;gap:6px}
 .lb{display:grid;gap:3px;font-size:13px;color:var(--dim)}.lb input{margin:0;color:var(--ink)}
 .nota{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--p2);font-size:13px}.nota span{flex:1}
-.okm{color:var(--ok);font-weight:600}
+.okm{color:var(--ok);font-weight:600}.mat.sede{color:var(--marca);background:color-mix(in srgb,var(--marca) 12%,transparent);margin-right:4px}.atn.rec{border-color:var(--ok)}
 .mat{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent);overflow-wrap:anywhere}.mat.pos{color:var(--aviso);background:color-mix(in srgb,var(--aviso) 14%,transparent)}.mat.sin{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 13%,transparent);font-weight:700}
 .matf{display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}.matf .mat{margin-top:0}.errm{color:var(--rojo);font-weight:600}
 button:disabled{opacity:.5}
@@ -633,7 +662,7 @@ const TITULOS = { hoy: 'Hoy', sin: 'Sin asignar', inc: 'Incidencias', act: 'Acti
 function tarjeta(r, extra, nueva) {
   const c = cad(r), nv = c ? cadNivel(c) : '';
   return `<button class="c" data-a="ficha" data-k="${esc(r.key)}" style="--e:${estadoColor(r.estado)}"><span class="l1">${nueva ? '<span class="nv">Nueva</span>' : ''}<span class="n">${esc(String(r.num).slice(-6))}</span><span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado)}</span>${c ? `<span class="cad ${nv}">${nv === 'venc' ? 'Caducó' : 'Caduca'} ${esc(cadTexto(c))}</span>` : ''}</span>
-    <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div>${/^XXX/i.test(r.operario) ? etiquetaMat(r) : ''}</button>`;
+    <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div>${/^XXX/i.test(r.operario) ? etiquetaSede(r) + etiquetaMat(r) : ''}</button>`;
 }
 const porCad = (a, b) => { const x = cad(a), y = cad(b); return (x ? x.ts : 9e15) - (y ? y.ts : 9e15); };
 function resumenHoy() {
@@ -760,7 +789,10 @@ function abrirAsignar(k, todasZ) {
   let zs = (todasZ ? ZONAS_BASE : zonasDe(E.perfil)).slice();
   if (!zs.some(z => z.nombre === sug)) { const z = ZONAS_BASE.find(x => x.nombre === sug); if (z) zs.unshift(z); }
   zs = zs.sort((a, b) => (b.nombre === sug) - (a.nombre === sug));
-  const lista = zs.map(z => `<div class="sub">${esc(z.nombre)}${z.nombre === sug ? ' · zona de la sede' : ''}</div>` + z.ops.filter(op => !noDisp(op) || op === actual).map(op => `<button class="atn${op === actual ? ' on' : ''}" data-a="eligetec" data-k="${esc(k)}" data-v="${esc(op)}"><b>${esc(op)} <small>${esc(nombreTec(nom[op]))}</small></b><span>${plural((po[op] || []).length, 'visita')} hoy · ${plural(ab[op] || 0, 'abierta')}${op === actual ? ' · la tiene ahora' : ''}${conMat.has(op) ? ' · <b class="okm">tiene material</b>' : ''}</span></button>`).join('')).join('');
+  const cer = varias ? [] : cercanosM(r), yaCer = new Set(cer.map(o => o.op));
+  const btn = (op, extra) => `<button class="atn${op === actual ? ' on' : ''}${extra ? ' rec' : ''}" data-a="eligetec" data-k="${esc(k)}" data-v="${esc(op)}"><b>${extra ? '★ ' : ''}${esc(op)} <small>${esc(nombreTec(nom[op]))}</small></b><span>${extra ? `<b class="okm">${esc(extra)}</b> · ` : ''}${plural((po[op] || []).length, 'visita')} hoy · ${plural(ab[op] || 0, 'abierta')}${op === actual ? ' · la tiene ahora' : ''}${conMat.has(op) ? ' · <b class="okm">tiene material</b>' : ''}</span></button>`;
+  const recHtml = cer.length ? `<div class="sub">Recomendados · ya van allí</div>` + cer.map(o => btn(o.op, cercanoTxt(o, r))).join('') : '';
+  const lista = recHtml + zs.map(z => { const l = z.ops.filter(op => (!noDisp(op) || op === actual) && !yaCer.has(op)); return !l.length ? '' : `<div class="sub">${esc(z.nombre)}${z.nombre === sug ? ' · zona de la sede' : ''}</div>` + l.map(op => btn(op, '')).join(''); }).join('');
   const m = $('me');
   m.innerHTML = `<div class="hoja" role="dialog" aria-label="Elegir técnico"><h3>${varias ? 'Asignar ' + plural(ks.length, 'incidencia') : (pool ? 'Asignar' : 'Reasignar') + ' ' + esc(String(r.num).slice(-6)) + ' · ' + esc(r.descSede || '')}</h3><div class="lista">${lista}${todasZ ? '' : `<button class="fila" data-a="masz" data-k="${esc(k)}">Ver todas las zonas</button>`}</div><button class="fila" data-a="cmenu">Cancelar</button></div>`;
   m.hidden = false;
@@ -769,9 +801,11 @@ function confirmarAsignar(k, op) {
   if (k === 'sel') return confirmarVarias(op);
   const r = ticket(k); if (!r) return;
   const nom = (filas().find(x => cleanInitials(x.operario) === op) || {}).desOperario, actual = /^XXX/i.test(r.operario) ? 'sin asignar' : cleanInitials(r.operario);
+  // Si ya va a esa sede (o a ese pueblo) otro día, se propone ese día (se puede cambiar)
+  const cv = (cercanosM(r).find(o => o.op === op) || {}).vis, fProp = !r.fVisita && cv ? cv.iso : fechaInput(r.fVisita);
   $('me').innerHTML = `<div class="hoja" role="dialog" aria-label="Confirmar asignación"><h3>¿Asignar a ${esc(op)}${nom ? ' · ' + esc(nombreTec(nom)) : ''}?</h3>
     <div class="m">${esc(String(r.num).slice(-6))} · ${esc(r.descSede || '')}<br>Ahora: ${esc(actual)}${r.fVisita ? ' · visita ' + esc(r.fVisita) : ''}</div>
-    <label class="lb">Fecha de visita (opcional)<input type="date" id="af" value="${esc(fechaInput(r.fVisita))}"></label>
+    ${!r.fVisita && cv ? `<div class="m okm">${esc(op)} ya va ${cv.s ? 'a esta sede' : 'a ' + esc(pueblo(r))} ${cv.f === 'hoy' ? 'hoy' : 'el ' + esc(cv.f)}${cv.h1 ? ' (' + esc(cv.h1) + ')' : ''}: se propone ese día.</div>` : ''}<label class="lb">Fecha de visita (opcional)<input type="date" id="af" value="${esc(fProp)}"></label>
     <div class="dos"><label class="lb">Desde<input type="time" id="ah1" value="${esc(String(r.desdeHora || '').slice(0, 5))}"></label><label class="lb">Hasta<input type="time" id="ah2" value="${esc(String(r.hastaHora || '').slice(0, 5))}"></label></div>
     <div id="ares" class="m" role="status"></div>
     <button class="fila prim" data-a="confasig" data-k="${esc(k)}" data-v="${esc(op)}">Asignar</button><button class="fila" data-a="asignar" data-k="${esc(k)}">Elegir otro técnico</button><button class="fila" data-a="cmenu">Cancelar</button></div>`;
