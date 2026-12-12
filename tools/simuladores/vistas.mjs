@@ -44,8 +44,8 @@ const res = {};
 res.cabecera = await sr(r => [...r.querySelectorAll('header .ib')].map(x => x.dataset.a).join());
 // Ajustes
 await clic('header [data-a=menu]'); await pg.waitForTimeout(80);
-res.ajustes = await sr(r => [r.querySelectorAll('#me .ajs').length, r.querySelector('#me details.ajs').open, r.querySelector('#me .sg [data-a=perfil].on').textContent, r.querySelector('#me .ajst').textContent]);
-await foto('ajustes'); await clic('#me [data-a=cmenu]');
+res.ajustes = await sr(r => { const d = r.querySelector('#me .ajs details'), o = d.open; d.open = false; const h = r.querySelector('#me .hoja'), cabe = h.scrollHeight <= h.clientHeight + 1 && h.getBoundingClientRect().height < 700; d.open = o; return [o, r.querySelector('#me .sg [data-a=perfil].on').textContent, r.querySelector('#me .ajst').textContent, cabe]; });
+await sr(r => { r.querySelector('#me .ajs details').open = false; }); await foto('ajustes'); await clic('#me [data-a=cmenu]');
 // Buscar
 await clic('header [data-a=buscar]'); await pg.waitForTimeout(60);
 await pg.locator('#despacho-movil #bq').fill('nerja market'); await pg.waitForTimeout(60);
@@ -63,7 +63,7 @@ res.manana = await sr(r => [r.getElementById('ti').textContent, [...r.querySelec
 await clic('.t[data-v=JVR]'); await pg.waitForTimeout(60);
 res.mananaDetalle = await sr(r => [...r.querySelectorAll('.t[data-v=JVR] ~ .c .m:last-of-type')].map(x => /Solape a las 09:00|Sin hora/.test(x.textContent)).filter(Boolean).length);
 await foto('manana');
-const esperado = { cabecera: 'cargar,buscar,menu', ajustes: [5, true, 'DSP1', '○ Sin conectar'], buscarSede: '600901', buscarTec: ['ILG', 3], verTec: ['Incidencias', 'true', true, 'FUERA DE MANTENIMIENTO|PTE. MOVER MATERIAL'], manana: ['Mañana', true, '3', true], mananaDetalle: 3 };
+const esperado = { cabecera: 'cargar,buscar,menu', ajustes: [true, 'DSP1', '○ Sin conectar ›', true], buscarSede: '600901', buscarTec: ['ILG', 3], verTec: ['Incidencias', 'true', true, 'FUERA DE MANTENIMIENTO|PTE. MOVER MATERIAL'], manana: ['Mañana', true, '3', true], mananaDetalle: 3 };
 const mal = Object.keys(esperado).filter(k => JSON.stringify(res[k]) !== JSON.stringify(esperado[k]));
 console.log(JSON.stringify(res), mal.length ? 'FALLA: ' + mal.join(', ') : '', errs.length ? 'errores: ' + errs.join(' | ') : 'sin errores');
 await b.close();

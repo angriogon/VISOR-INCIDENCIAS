@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.13.0';
+const MOVIL_VERSION = '1.13.1';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -940,11 +940,12 @@ h2.hu{color:var(--rojo)}
 .nota{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--p2);font-size:13px}.nota span{flex:1}
 .okm{color:var(--ok);font-weight:600}.mat.sede{color:var(--marca);background:color-mix(in srgb,var(--marca) 12%,transparent);margin-right:4px}.atn.rec{border-color:var(--ok)}
 .sg{display:flex;gap:2px;padding:3px;background:var(--p2);border:1px solid var(--line);border-radius:12px;margin:2px 0 10px}.sg button{flex:1;min-width:0;min-height:38px;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sg button.on{background:var(--panel);color:var(--marca);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.14)}.sg.sg6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.aj{gap:10px}.ajh{display:flex;align-items:center;justify-content:space-between}.ajh h3{font-size:19px}.ib.x{font-size:18px;color:var(--dim)}
-.ajs{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:8px}.ajs .sg{margin:0}.ajt{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}.ajn{font-size:12px;color:var(--dim);line-height:1.4}
-.ajf{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}.ajf select,.ajf input,.bqh input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0 8px;font:inherit;margin:0}.ajf select{max-width:62%}.ajr{display:flex;align-items:center;gap:6px}.ajr i{color:var(--dim);font-style:normal}
-details.ajs summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:24px}details.ajs summary::-webkit-details-marker{display:none}details.ajs[open] summary{margin-bottom:2px}.ajst{font-size:12px;font-weight:700;color:var(--dim)}.ajst.ok{color:var(--ok)}.ajst.av{color:var(--aviso)}
-.ajl{padding:2px 12px;gap:0}.ajl button{display:flex;align-items:center;gap:12px;min-height:48px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:15px;color:var(--ink);width:100%}.ajl button:last-child{border-bottom:0}.ajl button span{width:20px;text-align:center;color:var(--dim)}.ajl button.mal,.ajl button.mal span{color:var(--rojo)}.ajv{text-align:center;font-size:12px;color:var(--dim)}
+.aj{gap:8px;padding:12px 14px}.ajh{display:flex;align-items:center;gap:8px}.ajh h3{font-size:18px}.ajh small{flex:1;color:var(--dim);font-size:12px}.ib.x{font-size:18px;color:var(--dim);width:38px;height:38px}
+.ajs{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:grid;gap:5px}.ajs .sg{margin:0 0 4px;padding:2px}.ajs .sg button{min-height:32px;font-size:14px}.ajt{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}.ajn{font-size:12px;color:var(--dim);line-height:1.35}
+.ajf{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}.ajf small{color:var(--dim);font-size:11px}.ajf input,.ajd select,.bqh input{height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);padding:0 6px;font:inherit;font-size:14px;margin:0}.ajr{display:flex;align-items:center;gap:4px}.ajr i{color:var(--dim);font-style:normal}
+.ajd{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px}.ajd label{display:flex;align-items:center;gap:4px;min-width:0}.ajd span{color:var(--dim)}.ajd select{flex:1;min-width:0}
+.ajs details{border-top:1px solid var(--line);padding-top:6px;display:grid;gap:6px}.ajs summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:30px}.ajs summary::-webkit-details-marker{display:none}.ajs details[open]{gap:6px}.ajst{font-size:13px;font-weight:700;color:var(--dim)}.ajst.ok{color:var(--ok)}.ajst.av{color:var(--aviso)}
+.ajl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ajl button{display:grid;justify-items:center;gap:2px;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:12px;font-weight:600;color:var(--ink);padding:4px}.ajl button span{font-size:16px;color:var(--dim)}.ajl button.mal,.ajl button.mal span{color:var(--rojo)}.ajv{text-align:center;font-size:11px;color:var(--dim)}
 .bq{align-content:start;min-height:70%}.bqh{display:flex;gap:8px;align-items:center}.bqh input{flex:1;height:46px;font-size:16px;padding:0 12px;border-radius:12px;background:var(--bg)}
 .hoyp{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--marca);color:var(--panel)}.hoyn{color:var(--marca);font-weight:800}
 .hoyb{border:2px solid var(--marca);border-radius:14px;padding:8px 8px 2px;margin:6px 0 12px;background:color-mix(in srgb,var(--marca) 8%,var(--bg))}.hoyh{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px}.hoyh b{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--marca)}.hoyh span{font-size:12px;color:var(--dim)}
@@ -1205,19 +1206,20 @@ function abrirMenu() {
   const m = $('me'), sv = srvCfg(), ok = sv && EQ && !eqEstado;
   const sg = (l, cur, a, cls) => `<div class="sg${cls ? ' ' + cls : ''}">${l.map(([v, t]) => `<button class="${cur === v ? 'on' : ''}" data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
   m.innerHTML = `<div class="hoja aj" role="dialog" aria-label="Ajustes">
-    <div class="ajh"><h3>Ajustes</h3><button class="ib x" data-a="cmenu" aria-label="Cerrar">✕</button></div>
-    <section class="ajs"><div class="ajt">Perfil</div>${sg(PERFILES.map(p => [p, p]), E.perfil, 'perfil', 'sg6')}</section>
-    <section class="ajs"><div class="ajt">Carga</div>${sg([['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']], PA.modo, 'modo')}
-      <div class="ajn">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div>
-      <div class="ajf"><span>Jornada</span><span class="ajr"><input type="time" data-j="0" value="${esc(PA.jornada[0])}" aria-label="Jornada desde"><i>–</i><input type="time" data-j="1" value="${esc(PA.jornada[1])}" aria-label="Jornada hasta"></span></div></section>
-    <section class="ajs"><div class="ajt">Deslizar en Actividad</div>${['izq', 'der'].map(l => `<div class="ajf"><span>${l === 'izq' ? '← Izquierda' : 'Derecha →'}</span><select data-d="${l}" aria-label="${l === 'izq' ? 'Deslizar a la izquierda' : 'Deslizar a la derecha'}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}</section>
-    <details class="ajs"${sv ? '' : ' open'}><summary><span class="ajt">Servidor</span><span class="ajst${ok ? ' ok' : sv ? ' av' : ''}">${ok ? '● Conectado' : sv ? '● Revisar' : '○ Sin conectar'}</span></summary>
-      <div class="ajn">Para tener aquí los técnicos y DSP que editas en Despacho (⚙ › Técnicos). La misma dirección y clave que en Despacho › ⚙ › Servidor.</div>
-      <label class="lb">Dirección<input id="srvU" type="url" inputmode="url" value="${esc((sv || {}).u || '')}" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
-      <label class="lb">Clave<input id="srvC" type="password" value="" placeholder="${sv ? 'Guardada · escribe solo para cambiarla' : ''}" autocomplete="off"></label>
-      <button class="fila prim" data-a="srvguardar">Guardar y comprobar</button>${sv ? '<button class="fila" data-a="srvquitar">Quitar el servidor</button>' : ''}<div class="ajn">${esc(eqResumen())}</div></details>
-    <section class="ajs ajl"><button data-a="completa"><span>⟳</span>Cargar todo ahora</button><button data-a="salir"><span>↩</span>Volver a ATGO</button><button class="mal" data-a="borrar"><span>✕</span>Borrar los datos de este móvil</button></section>
-    <div class="ajv">Despacho móvil ${MOVIL_VERSION}<br>${esc(almResumen())}</div></div>`;
+    <div class="ajh"><h3>Ajustes</h3><small>v${MOVIL_VERSION}</small><button class="ib x" data-a="cmenu" aria-label="Cerrar">✕</button></div>
+    <div class="ajs">
+      <div class="ajt">Perfil</div>${sg(PERFILES.map(p => [p, p]), E.perfil, 'perfil', 'sg6')}
+      <div class="ajt">Carga</div>${sg([['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']], PA.modo, 'modo')}
+      <div class="ajf"><span title="Rápida: solo Sin asignar, cierres y cambios de estado. Auto: rápida fuera de tu jornada (L–V).">Jornada</span><span class="ajr"><input type="time" data-j="0" value="${esc(PA.jornada[0])}" aria-label="Jornada desde"><i>–</i><input type="time" data-j="1" value="${esc(PA.jornada[1])}" aria-label="Jornada hasta"></span></div>
+      <div class="ajt">Deslizar en Actividad</div><div class="ajd">${['izq', 'der'].map(l => `<label><span>${l === 'izq' ? '←' : '→'}</span><select data-d="${l}" aria-label="${l === 'izq' ? 'Deslizar a la izquierda' : 'Deslizar a la derecha'}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
+      <details${sv ? '' : ' open'}><summary><span class="ajt">Servidor</span><span class="ajst${ok ? ' ok' : sv ? ' av' : ''}">${ok ? '● Conectado' : sv ? '● Revisar' : '○ Sin conectar'} ›</span></summary>
+        <div class="ajn">La misma dirección y clave que en Despacho › ⚙ › Servidor (técnicos y DSP de la PWA).</div>
+        <label class="lb">Dirección<input id="srvU" type="url" inputmode="url" value="${esc((sv || {}).u || '')}" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
+        <label class="lb">Clave<input id="srvC" type="password" value="" placeholder="${sv ? 'Guardada · escribe solo para cambiarla' : ''}" autocomplete="off"></label>
+        <button class="fila prim" data-a="srvguardar">Guardar y comprobar</button>${sv ? '<button class="fila" data-a="srvquitar">Quitar el servidor</button>' : ''}<div class="ajn">${esc(eqResumen())}</div></details>
+    </div>
+    <div class="ajl"><button data-a="completa"><span>⟳</span>Cargar todo</button><button data-a="salir"><span>↩</span>Volver a ATGO</button><button class="mal" data-a="borrar"><span>✕</span>Borrar datos</button></div>
+    <div class="ajv">${esc(almResumen())}</div></div>`;
   m.hidden = false;
 }
 // Buscar: número, sede, cliente, pueblo, referencia o técnico (siglas o nombre) entre lo cargado
