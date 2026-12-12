@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.12.0';
+const MOVIL_VERSION = '1.13.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -50,6 +50,9 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 /*@f herramientas.js function cadNivel(*/
 /*@f herramientas.js function zonaDeTexto(*/
 /*@f herramientas.js function poblacionDe(*/
+/*@f app.js function pascua(*/
+/*@l app.js const festCache =*/
+/*@f app.js function festivosNacionales(*/
 /*@f panel.js function sedeKey(*/
 /*@l atgo-sync.js const ymdToEs =*/
 /*@l atgo-sync.js const hhmm =*/
@@ -89,6 +92,7 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 // ---- Fin de las copias ----
 
 const iso = d => { const x = d || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const isoHoy = d => iso(d);   // para festivosNacionales (copia de app.js)
 const hoyEs = () => { const x = new Date(); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0') + '/' + x.getFullYear(); };
 const hora = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -220,6 +224,7 @@ async function asignar(k, camb) {
 // ---- Estado ----
 let E = { perfil: null, at: 0, tecs: {}, pool: {}, poolDesc: {}, der: {}, salidas: {}, fuera: {}, salidasDia: '', cierres: null, atTecs: 0, rapida: false };   // cierres: los del día elegido en Actividad   // tecs/pool: por operario. der: lo deducido del hilo. fuera: las de hoy que pasaron a otro estado (para Actividad)
 let cargando = false, recargar = false, fin = 0, total = 0, fallos = 0, sesionMala = false, aviso = '', pintaT = null;
+let diaHoy = 'hoy', abiertosM = {}, busq = '';   // Hoy | Mañana; rutas de mañana desplegadas; última búsqueda
 let tab = 'hoy', filtroInc = '', estadoInc = '', zonaInc = '', verMi = true, abiertos = {}, abiertosInc = {}, selSin = null;   // selSin: Set con las marcadas en Sin asignar (null = sin seleccionar)
 function guardar() {
   try {
@@ -647,12 +652,23 @@ h2.hu{color:var(--rojo)}
 .lb{display:grid;gap:3px;font-size:13px;color:var(--dim)}.lb input{margin:0;color:var(--ink)}
 .nota{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--p2);font-size:13px}.nota span{flex:1}
 .okm{color:var(--ok);font-weight:600}.mat.sede{color:var(--marca);background:color-mix(in srgb,var(--marca) 12%,transparent);margin-right:4px}.atn.rec{border-color:var(--ok)}
+.sg{display:flex;gap:2px;padding:3px;background:var(--p2);border:1px solid var(--line);border-radius:12px;margin:2px 0 10px}.sg button{flex:1;min-width:0;min-height:38px;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sg button.on{background:var(--panel);color:var(--marca);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.14)}.sg.sg6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.aj{gap:10px}.ajh{display:flex;align-items:center;justify-content:space-between}.ajh h3{font-size:19px}.ib.x{font-size:18px;color:var(--dim)}
+.ajs{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:8px}.ajs .sg{margin:0}.ajt{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}.ajn{font-size:12px;color:var(--dim);line-height:1.4}
+.ajf{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}.ajf select,.ajf input,.bqh input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0 8px;font:inherit;margin:0}.ajf select{max-width:62%}.ajr{display:flex;align-items:center;gap:6px}.ajr i{color:var(--dim);font-style:normal}
+details.ajs summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:24px}details.ajs summary::-webkit-details-marker{display:none}details.ajs[open] summary{margin-bottom:2px}.ajst{font-size:12px;font-weight:700;color:var(--dim)}.ajst.ok{color:var(--ok)}.ajst.av{color:var(--aviso)}
+.ajl{padding:2px 12px;gap:0}.ajl button{display:flex;align-items:center;gap:12px;min-height:48px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:15px;color:var(--ink);width:100%}.ajl button:last-child{border-bottom:0}.ajl button span{width:20px;text-align:center;color:var(--dim)}.ajl button.mal,.ajl button.mal span{color:var(--rojo)}.ajv{text-align:center;font-size:12px;color:var(--dim)}
+.bq{align-content:start;min-height:70%}.bqh{display:flex;gap:8px;align-items:center}.bqh input{flex:1;height:46px;font-size:16px;padding:0 12px;border-radius:12px;background:var(--bg)}
+.hoyp{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--marca);color:var(--panel)}.hoyn{color:var(--marca);font-weight:800}
+.hoyb{border:2px solid var(--marca);border-radius:14px;padding:8px 8px 2px;margin:6px 0 12px;background:color-mix(in srgb,var(--marca) 8%,var(--bg))}.hoyh{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px}.hoyh b{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--marca)}.hoyh span{font-size:12px;color:var(--dim)}
+.eg{margin:14px 0 6px;padding:6px 10px;border-left:5px solid var(--e);border-radius:8px;background:color-mix(in srgb,var(--e) 16%,var(--panel));font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.3px}.eg small{background:var(--e);color:rgb(255,255,255);border-radius:999px;padding:0 8px;font-weight:700}
+.c{background:color-mix(in srgb,var(--e,transparent) 5%,var(--panel));border-left-width:5px}.srl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.srl button{display:inline-flex;gap:6px;align-items:baseline;min-height:36px;padding:0 10px;border:1px dashed var(--aviso);border-radius:999px;background:var(--panel)}.srl b{font-family:ui-monospace,monospace}.srl small{color:var(--dim);font-size:11px}
 .mat{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent);overflow-wrap:anywhere}.mat.pos{color:var(--aviso);background:color-mix(in srgb,var(--aviso) 14%,transparent)}.mat.sin{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 13%,transparent);font-weight:700}
 .matf{display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}.matf .mat{margin-top:0}.errm{color:var(--rojo);font-weight:600}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
 </style>
-<div id="r"><header><h1 id="ti"></h1><div id="est" role="status"></div><button class="ib" data-a="cargar" aria-label="Actualizar">⟳</button><button class="ib" data-a="menu" aria-label="Más opciones">⋮</button></header>
+<div id="r"><header><h1 id="ti"></h1><div id="est" role="status"></div><button class="ib" data-a="cargar" aria-label="Actualizar">⟳</button><button class="ib" data-a="buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><button class="ib" data-a="menu" aria-label="Ajustes">⋮</button></header>
 <div id="bar"></div><div id="av" hidden></div><main id="v"></main>
 <nav aria-label="Secciones"><button data-a="tab" data-v="hoy">Hoy</button><button data-a="tab" data-v="sin">Sin asignar<i id="nSin"></i><b class="bd" id="bSin" hidden></b></button><button data-a="tab" data-v="inc">Incidencias</button><button data-a="tab" data-v="act">Actividad<b class="bd" id="bAct" hidden></b></button></nav>
 <div id="fi" hidden></div><div id="me" hidden></div></div>`;
@@ -661,7 +677,7 @@ const TITULOS = { hoy: 'Hoy', sin: 'Sin asignar', inc: 'Incidencias', act: 'Acti
 
 function tarjeta(r, extra, nueva) {
   const c = cad(r), nv = c ? cadNivel(c) : '';
-  return `<button class="c" data-a="ficha" data-k="${esc(r.key)}" style="--e:${estadoColor(r.estado)}"><span class="l1">${nueva ? '<span class="nv">Nueva</span>' : ''}<span class="n">${esc(String(r.num).slice(-6))}</span><span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado)}</span>${c ? `<span class="cad ${nv}">${nv === 'venc' ? 'Caducó' : 'Caduca'} ${esc(cadTexto(c))}</span>` : ''}</span>
+  return `<button class="c" data-a="ficha" data-k="${esc(r.key)}" style="--e:${estadoColor(r.estado)}"><span class="l1">${nueva ? '<span class="nv">Nueva</span>' : ''}<span class="n">${esc(String(r.num).slice(-6))}</span>${r.fVisita === hoyEs() && esPresencial(r) ? `<span class="hoyp">Hoy${r.desdeHora ? ' ' + esc(String(r.desdeHora).slice(0, 5)) : ''}</span>` : ''}<span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado)}</span>${c ? `<span class="cad ${nv}">${nv === 'venc' ? 'Caducó' : 'Caduca'} ${esc(cadTexto(c))}</span>` : ''}</span>
     <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div>${/^XXX/i.test(r.operario) ? etiquetaSede(r) + etiquetaMat(r) : ''}</button>`;
 }
 const porCad = (a, b) => { const x = cad(a), y = cad(b); return (x ? x.ts : 9e15) - (y ? y.ts : 9e15); };
@@ -681,13 +697,46 @@ function libresHoy(po) {
   const ops = zonasDe(E.perfil).filter(z => !z.dispatcher).flatMap(z => z.ops);
   return [...new Set(ops)].filter(op => op in E.tecs && !noDisp(op) && !(po[op] || []).some(x => x.st !== 'd')).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b));
 }
+const diaCorto = d => DIAS[d.getDay()].slice(0, 3) + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+const esDe = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+// Siguiente laborable: sin fines de semana ni festivos nacionales (los de app.js, copiados)
+function manana() { const d = new Date(); d.setHours(12, 0, 0, 0); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6 || festivosNacionales(d.getFullYear()).some(x => x[0] === iso(d))); return d; }
+const segDia = () => `<div class="sg" role="group" aria-label="Día"><button class="${diaHoy === 'hoy' ? 'on' : ''}" data-a="verdia" data-v="hoy" aria-pressed="${diaHoy === 'hoy'}">Hoy</button><button class="${diaHoy === 'man' ? 'on' : ''}" data-a="verdia" data-v="man" aria-pressed="${diaHoy === 'man'}">Mañana · ${esc(diaCorto(manana()))}</button></div>`;
+// Mañana: revisar el enrutado del siguiente laborable. Por técnico: visitas por hora, sin hora, solapes (misma hora en
+// sedes distintas) y las que caducan antes de la visita; arriba, quién no tiene ruta.
+function rutaManana() {
+  const M = manana(), f = esDe(M), ini = new Date(M); ini.setHours(0, 0, 0, 0);
+  const ops = [...new Set(zonasDe(E.perfil).filter(z => !z.dispatcher).flatMap(z => z.ops))].filter(op => op in E.tecs);
+  const por = {}; filas().filter(r => r.fVisita === f && esPresencial(r)).forEach(r => { const o = cleanInitials(r.operario); (por[o] = por[o] || []).push(r); });
+  const rutas = Object.keys(por).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b)).map(op => {
+    const l = por[op].sort((a, b) => horaMin(a.desdeHora) - horaMin(b.desdeHora)), marca = {};
+    l.forEach(r => {
+      const h = horaMin(r.desdeHora), c = cad(r), m = [];
+      if (h === 9999) m.push('Sin hora');
+      else if (l.some(x => x !== r && horaMin(x.desdeHora) === h && sedeKey(x) !== sedeKey(r))) m.push('Solape a las ' + String(r.desdeHora).slice(0, 5));
+      if (c && c.ts < ini.getTime() + (h === 9999 ? 12 * 60 : h) * 60000) m.push('Caduca antes de la visita');
+      marca[r.key] = m;
+    });
+    const hs = l.map(r => String(r.desdeHora || '').slice(0, 5)).filter(Boolean);
+    return { op, l, marca, sinHora: l.filter(r => horaMin(r.desdeHora) === 9999).length, solapes: l.filter(r => marca[r.key].some(x => /^Solape/.test(x))).length, cadAntes: l.filter(r => marca[r.key].includes('Caduca antes de la visita')).length, desde: hs[0] || '', hasta: hs[hs.length - 1] || '', pueblos: new Set(l.map(poblacionDe).filter(Boolean)).size };
+  });
+  return { M, rutas, sinRuta: ops.filter(op => !por[op] && !noDisp(op)).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b)), ops };
+}
+function vistaManana() {
+  const { M, rutas, sinRuta, ops } = rutaManana(), n = rutas.reduce((s, x) => s + x.l.length, 0), sinH = rutas.reduce((s, x) => s + x.sinHora, 0), avisos = rutas.reduce((s, x) => s + x.solapes + x.cadAntes, 0);
+  return `${notaRapida()}${segDia()}<div class="res"><button data-a="noop" aria-label="Visitas de mañana"><b>${n}</b><span>Visitas</span></button><button class="${sinRuta.length ? 'mal' : ''}" data-a="noop"><b>${ops.length - sinRuta.length}/${ops.length}</b><span>Con ruta</span></button><button class="${sinH || avisos ? 'mal' : ''}" data-a="noop"><b>${sinH + avisos}</b><span>Por revisar</span></button></div>
+    <h2>Rutas del ${esc(DIAS[M.getDay()])} · ${rutas.length}</h2>${rutas.map(x => { const ab = abiertosM[x.op], av = [x.sinHora && x.sinHora + ' sin hora', x.solapes && plural(x.solapes, 'solape'), x.cadAntes && x.cadAntes + ' caduca' + (x.cadAntes > 1 ? 'n' : '') + ' antes'].filter(Boolean);
+      return `<button class="t" data-a="tecm" data-v="${esc(x.op)}" aria-expanded="${!!ab}"><span><b>${esc(x.op)}</b> <small>${esc(zonaDe(x.op))}</small></span><em>${x.l.length}</em><small>${x.desde ? esc(x.desde) + (x.hasta !== x.desde ? '–' + esc(x.hasta) : '') : 'sin horas'}${x.pueblos > 1 ? ' · ' + x.pueblos + ' pueblos' : ''}${av.length ? ` · <span class="ret">${esc(av.join(' · '))}</span>` : ''}</small><span></span></button>${ab ? x.l.map(r => tarjeta(r, x.marca[r.key].join(' · '))).join('') : ''}`; }).join('') || '<div class="vac">Nadie tiene visitas ese día todavía.</div>'}
+    ${sinRuta.length ? `<h2>Sin ruta · ${sinRuta.length}</h2><div class="srl">${sinRuta.map(op => `<button data-a="tab" data-v="sin" aria-label="${esc(op)} sin ruta. Ir a Sin asignar"><b>${esc(op)}</b><small>${esc(zonaDe(op))}</small></button>`).join('')}</div>` : ''}`;
+}
 function vistaHoy() {
+  if (diaHoy === 'man') return vistaManana();
   const po = resumenHoy(), ops = Object.keys(po).sort((a, b) => zonaDe(a).localeCompare(zonaDe(b)) || a.localeCompare(b)), todo = Object.values(po).flat(), abiertas = filas().filter(r => !esCierre(r.estado));
   const libres = libresHoy(po);
   const hechas = todo.filter(x => x.st === 'd').length, retrasos = todo.filter(x => x.late).length, ahora = Date.now(), hoyI = iso();
   const cadu = abiertas.filter(r => { const c = cad(r); return c && c.ts < ahora; }), hoy = abiertas.filter(r => { const c = cad(r); return c && c.ts >= ahora && iso(new Date(c.ts)) === hoyI; });
   if (!E.at && !filas().length) return `<div class="vac">${cargando ? 'Cargando los datos de ATGO…' : 'Sin datos todavía. Pulsa ⟳.'}</div>`;
-  return `${notaRapida()}<div class="res"><button data-a="tabf" data-v="" aria-label="Visitas de hoy"><b>${hechas}/${todo.length}</b><span>Visitas hechas</span></button><button class="${retrasos ? 'mal' : ''}" data-a="tabf" data-v=""><b>${retrasos}</b><span>Con retraso</span></button><button class="${cadu.length ? 'mal' : ''}" data-a="tabf" data-v="cad"><b>${cadu.length}</b><span>Caducadas</span></button></div>
+  return `${notaRapida()}${segDia()}<div class="res"><button data-a="tabf" data-v="" aria-label="Visitas de hoy"><b>${hechas}/${todo.length}</b><span>Visitas hechas</span></button><button class="${retrasos ? 'mal' : ''}" data-a="tabf" data-v=""><b>${retrasos}</b><span>Con retraso</span></button><button class="${cadu.length ? 'mal' : ''}" data-a="tabf" data-v="cad"><b>${cadu.length}</b><span>Caducadas</span></button></div>
     ${libres.length ? `<h2>Libres ahora · ${libres.length}</h2><div class="lbr">${libres.map(op => { const n = (po[op] || []).length; return `<button data-a="tab" data-v="sin" aria-label="${esc(op)} libre. Ir a Sin asignar"><span class="tag">LIBRE</span><b>${esc(op)}</b><small>${esc(zonaDe(op))} · ${n ? 'terminó ' + (n === 1 ? 'su visita' : 'sus ' + n + ' visitas') : 'sin visitas hoy'}</small></button>`; }).join('')}</div>` : ''}
     ${hoy.length ? `<h2>Caducan hoy · ${hoy.length}</h2>${hoy.sort(porCad).map(r => tarjeta(r)).join('')}` : ''}
     <h2>Técnicos con visitas hoy · ${ops.length}</h2>${ops.map(op => { const l = po[op], d = l.filter(x => x.st === 'd').length, c = l.filter(x => x.st === 'c').length, ret = l.filter(x => x.late).length, ab = abiertos[op];
@@ -724,10 +773,10 @@ function porTecnico(l) {
       const dehoy = it.filter(r => r.fVisita === hoy && esPresencial(r)).sort((a, b) => horaMin(a.desdeHora) - horaMin(b.desdeHora)), k = new Set(dehoy.map(r => r.key)), resto = it.filter(r => !k.has(r.key)).sort((a, b) => ordenEstado(a.estado) - ordenEstado(b.estado) || ordenVisita(a, b, hoyT));
       let cuerpo = '';
       if (ab) {
-        if (dehoy.length) cuerpo += '<div class="sub">Hoy</div>' + dehoy.map(r => tarjeta(r, (ru.find(x => x.r.key === r.key) || {}).late ? 'Con retraso' : '')).join('');
+        if (dehoy.length) cuerpo += `<div class="hoyb"><div class="hoyh"><b>Enrutado hoy</b><span>${esc(diaCorto(new Date()))} · ${plural(dehoy.length, 'visita')}</span></div>` + dehoy.map(r => tarjeta(r, (ru.find(x => x.r.key === r.key) || {}).late ? 'Con retraso' : '')).join('') + '</div>';
         if (resto.length) { if (dehoy.length) cuerpo += '<div class="sub">Resto de incidencias</div>'; let ant = null; resto.forEach(r => { const e = norm(r.estado); if (e !== ant) { ant = e; cuerpo += `<div class="eg" style="--e:${estadoColor(r.estado)}"><span>${esc(r.estado || '—')}</span><small>${resto.filter(x => norm(x.estado) === e).length}</small></div>`; } cuerpo += tarjeta(r); }); }
       }
-      return `<button class="tg" data-a="tecinc" data-v="${esc(op)}" aria-expanded="${!!ab}"><span class="av" style="--e:${colorFor(cleanInitials(op))}">${esc(op)}</span><span class="tn"><b>${esc((it[0].desOperario || op).split(',').reverse().join(' ').trim())}</b><small>${ru.length ? hechas + '/' + ru.length + ' hoy' : 'Sin visitas hoy'}${late ? ' · <span class="ret">' + plural(late, 'retraso') + '</span>' : ''}${sinF ? ' · ' + sinF + ' sin fecha' : ''}</small></span><em>${it.length}</em><span class="cv">${ab ? '▴' : '▾'}</span></button>${cuerpo}`;
+      return `<button class="tg" data-a="tecinc" data-v="${esc(op)}" aria-expanded="${!!ab}"><span class="av" style="--e:${colorFor(cleanInitials(op))}">${esc(op)}</span><span class="tn"><b>${esc((it[0].desOperario || op).split(',').reverse().join(' ').trim())}</b><small>${ru.length ? `<span class="hoyn">${hechas}/${ru.length} hoy</span>` : 'Sin visitas hoy'}${late ? ' · <span class="ret">' + plural(late, 'retraso') + '</span>' : ''}${sinF ? ' · ' + sinF + ' sin fecha' : ''}</small></span><em>${it.length}</em><span class="cv">${ab ? '▴' : '▾'}</span></button>${cuerpo}`;
     }).join('');
   }).join('');
 }
@@ -738,7 +787,7 @@ function vistaInc() {
     <div class="plg"><span>${plural(l.length, 'incidencia')}</span><button class="mini" data-a="plg" data-v="1">Plegar</button><button class="mini" data-a="plg" data-v="">Desplegar</button></div>${porTecnico(l) || '<div class="vac">Nada con este filtro.</div>'}`;
 }
 function pintarEstado() {
-  $('ti').textContent = TITULOS[tab];
+  $('ti').textContent = tab === 'hoy' && diaHoy === 'man' ? 'Mañana' : TITULOS[tab];
   $('est').textContent = cargando ? (total ? 'Cargando ' + fin + '/' + total : 'Cargando…') : E.at ? 'Datos de las ' + hora(E.at) + (iso(new Date(E.at)) === iso() ? '' : ' del ' + new Date(E.at).toLocaleDateString('es-ES')) + (E.rapida ? ' · rápida' : '') + (almLeyendo ? ' · leyendo almacén' : almErr ? ' · almacén sin leer' : '') : 'Sin datos';
   $('bar').style.width = cargando && total ? Math.round(fin / total * 100) + '%' : '0';
   const a = sesionMala ? 'Sesión de ATGO caducada. Pulsa ⋮, «Volver a ATGO», inicia sesión y abre de nuevo Despacho.' : aviso || (!cargando && fallos ? plural(fallos, 'técnico') + ' sin actualizar: pulsa ⟳' : '');
@@ -864,10 +913,39 @@ function aplicarAsignacion(r, d) {
   guardar();
 }
 function cerrarFicha() { const f = $('fi'); f.hidden = true; f.dataset.k = ''; f.innerHTML = ''; }
+// Ajustes: secciones en tarjetas, controles segmentados y el servidor plegado si ya está puesto
 function abrirMenu() {
-  const m = $('me');
-  m.innerHTML = `<div class="hoja" role="dialog" aria-label="Opciones"><h3>Perfil</h3><div class="perf">${PERFILES.map(p => `<button class="${E.perfil === p ? 'on' : ''}" data-a="perfil" data-v="${p}">${p}</button>`).join('')}</div><h3>Carga</h3><div class="perf">${[['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']].map(([v, t]) => `<button class="${PA.modo === v ? 'on' : ''}" data-a="modo" data-v="${v}">${t}</button>`).join('')}</div><div class="m">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div><div class="dos"><label class="lb">Jornada desde<input type="time" data-j="0" value="${esc(PA.jornada[0])}"></label><label class="lb">Hasta<input type="time" data-j="1" value="${esc(PA.jornada[1])}"></label></div><h3>Deslizar en Actividad</h3><div class="dos">${['izq', 'der'].map(l => `<label class="lb">${l === 'izq' ? '← A la izquierda' : 'A la derecha →'}<select data-d="${l}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div><h3>Servidor</h3><div class="m">Para tener aquí los técnicos y DSP que editas en Despacho (⚙ › Técnicos). La misma dirección y clave que en Despacho › ⚙ › Servidor.</div><label class="lb">Dirección<input id="srvU" type="url" inputmode="url" value="${esc((srvCfg() || {}).u || '')}" placeholder="https://…" autocomplete="off" spellcheck="false"></label><label class="lb">Clave<input id="srvC" type="password" value="" placeholder="${srvCfg() ? 'Guardada · escribe solo para cambiarla' : ''}" autocomplete="off"></label><button class="fila" data-a="srvguardar">Guardar y comprobar</button>${srvCfg() ? '<button class="fila" data-a="srvquitar">Quitar el servidor</button>' : ''}<div class="m">${esc(eqResumen())}</div><button class="fila" data-a="completa">Cargar todo ahora</button><button class="fila" data-a="salir">Volver a ATGO</button><button class="fila" data-a="borrar">Borrar los datos de este móvil</button><button class="fila" data-a="cmenu">Cerrar</button><div class="m" style="text-align:center">Despacho móvil ${MOVIL_VERSION}<br>${esc(almResumen())}</div></div>`;
+  const m = $('me'), sv = srvCfg(), ok = sv && EQ && !eqEstado;
+  const sg = (l, cur, a, cls) => `<div class="sg${cls ? ' ' + cls : ''}">${l.map(([v, t]) => `<button class="${cur === v ? 'on' : ''}" data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
+  m.innerHTML = `<div class="hoja aj" role="dialog" aria-label="Ajustes">
+    <div class="ajh"><h3>Ajustes</h3><button class="ib x" data-a="cmenu" aria-label="Cerrar">✕</button></div>
+    <section class="ajs"><div class="ajt">Perfil</div>${sg(PERFILES.map(p => [p, p]), E.perfil, 'perfil', 'sg6')}</section>
+    <section class="ajs"><div class="ajt">Carga</div>${sg([['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']], PA.modo, 'modo')}
+      <div class="ajn">Rápida: solo Sin asignar, cierres y cambios de estado; las visitas se quedan de la última carga completa. Auto: rápida fuera de tu jornada (lunes a viernes).</div>
+      <div class="ajf"><span>Jornada</span><span class="ajr"><input type="time" data-j="0" value="${esc(PA.jornada[0])}" aria-label="Jornada desde"><i>–</i><input type="time" data-j="1" value="${esc(PA.jornada[1])}" aria-label="Jornada hasta"></span></div></section>
+    <section class="ajs"><div class="ajt">Deslizar en Actividad</div>${['izq', 'der'].map(l => `<div class="ajf"><span>${l === 'izq' ? '← Izquierda' : 'Derecha →'}</span><select data-d="${l}" aria-label="${l === 'izq' ? 'Deslizar a la izquierda' : 'Deslizar a la derecha'}">${DESLIZA.map(([v, n]) => `<option value="${v}"${PA.desliza[l] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}</section>
+    <details class="ajs"${sv ? '' : ' open'}><summary><span class="ajt">Servidor</span><span class="ajst${ok ? ' ok' : sv ? ' av' : ''}">${ok ? '● Conectado' : sv ? '● Revisar' : '○ Sin conectar'}</span></summary>
+      <div class="ajn">Para tener aquí los técnicos y DSP que editas en Despacho (⚙ › Técnicos). La misma dirección y clave que en Despacho › ⚙ › Servidor.</div>
+      <label class="lb">Dirección<input id="srvU" type="url" inputmode="url" value="${esc((sv || {}).u || '')}" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
+      <label class="lb">Clave<input id="srvC" type="password" value="" placeholder="${sv ? 'Guardada · escribe solo para cambiarla' : ''}" autocomplete="off"></label>
+      <button class="fila prim" data-a="srvguardar">Guardar y comprobar</button>${sv ? '<button class="fila" data-a="srvquitar">Quitar el servidor</button>' : ''}<div class="ajn">${esc(eqResumen())}</div></details>
+    <section class="ajs ajl"><button data-a="completa"><span>⟳</span>Cargar todo ahora</button><button data-a="salir"><span>↩</span>Volver a ATGO</button><button class="mal" data-a="borrar"><span>✕</span>Borrar los datos de este móvil</button></section>
+    <div class="ajv">Despacho móvil ${MOVIL_VERSION}<br>${esc(almResumen())}</div></div>`;
   m.hidden = false;
+}
+// Buscar: número, sede, cliente, pueblo, referencia o técnico (siglas o nombre) entre lo cargado
+function abrirBuscar() {
+  const m = $('me');
+  m.innerHTML = `<div class="hoja bq" role="dialog" aria-label="Buscar"><div class="bqh"><input id="bq" type="search" enterkeyhint="search" placeholder="Nº, sede, cliente, pueblo o técnico" value="${esc(busq)}" autocomplete="off" spellcheck="false" aria-label="Buscar"><button class="ib x" data-a="cmenu" aria-label="Cerrar">✕</button></div><div id="bqr" class="lista">${buscarHtml(busq)}</div></div>`;
+  m.hidden = false; const i = $('bq'); i.focus(); i.select();
+}
+function buscarHtml(q) {
+  const ts = norm(q).split(/\s+/).filter(Boolean); if (!ts.length || norm(q).length < 2) return '<div class="ajn">Escribe al menos 2 letras o números.</div>';
+  const nom = {}; filas().forEach(r => { const o = cleanInitials(r.operario); if (r.desOperario) nom[o] = r.desOperario; });
+  const ops = [...new Set([...TECNICOS(), ...Object.keys(nom)])].filter(op => ts.every(t => norm(op + ' ' + nombreTec(nom[op] || '')).includes(t))).slice(0, 6);
+  const vistos = new Set(), l = [...todas(), ...((E.cierres && E.cierres.items) || [])].filter(r => !vistos.has(r.key) && vistos.add(r.key) && ts.every(t => norm([r.num, String(r.num).slice(-6), r.descSede, r.descCliente, r.poblacion, r.provincia, r.domicilio, r.referencia, r.operario, r.desOperario, r.estado].join(' ')).includes(t)));
+  const tec = ops.map(op => { const n = filas().filter(r => cleanInitials(r.operario) === op && !esCierre(r.estado)).length; return `<button class="atn" data-a="vertec" data-v="${esc(op)}"><b>${esc(op)} <small>${esc(nombreTec(nom[op] || ''))}</small></b><span>${esc(zonaDe(op) || '')} · ${plural(n, 'abierta')} · ver en Incidencias</span></button>`; }).join('');
+  return (tec ? '<div class="sub">Técnicos</div>' + tec : '') + (l.length ? `<div class="sub">Incidencias · ${l.length > 40 ? '40 de ' + l.length : l.length}</div>` + l.slice(0, 40).map(r => tarjeta(r)).join('') : '') || '<div class="ajn">Nada con eso entre lo cargado.</div>';
 }
 function salir() { marcarVisto(); clearInterval(reloj); window.removeEventListener('popstate', atras, true); document.removeEventListener('visibilitychange', alVolver); host.remove(); document.documentElement.style.overflow = ''; delete window.__despachoMovil; }
 function acciones(b) {
@@ -907,8 +985,13 @@ function acciones(b) {
     PA.franjas = f; guardarPA(); $('me').hidden = true; pintar();
   }
   else if (a === 'menu') abrirMenu();
+  else if (a === 'buscar') abrirBuscar();
+  else if (a === 'vertec') { $('me').hidden = true; tab = 'inc'; filtroInc = ''; estadoInc = ''; zonaInc = ''; abiertosInc = { [v]: true }; $('v').innerHTML = ''; pintar(); const t = raiz.querySelector(`.tg[data-v="${CSS.escape(v)}"]`); if (t) t.scrollIntoView({ block: 'start' }); }
+  else if (a === 'verdia') { diaHoy = v; $('v').scrollTop = 0; pintar(); }
+  else if (a === 'tecm') { abiertosM[v] = !abiertosM[v]; pintar(); }
+  else if (a === 'noop') { /* resumen */ }
   else if (a === 'cmenu') { if (!asignando) $('me').hidden = true; }
-  else if (a === 'ficha') abrirFicha(b.dataset.k);
+  else if (a === 'ficha') { if (b.closest('.bq')) $('me').hidden = true; abrirFicha(b.dataset.k); }
   else if (a === 'cerrarf') history.back();
   else if (a === 'tec') { abiertos[v] = !abiertos[v]; pintar(); }
   else if (a === 'mi') { verMi = !!v; pintar(); }
@@ -921,6 +1004,7 @@ function acciones(b) {
   else if (a === 'borrar') { if (confirm('¿Borrar los datos guardados en este móvil?')) { try { [CLAVE, CLAVE_ALM, CLAVE_EQ, CLAVE_SRV].forEach(k => localStorage.removeItem(k)); } catch (e) { /* nada que borrar */ } salir(); } }
 }
 raiz.addEventListener('click', e => { if (trasDeslizar) { e.preventDefault(); return; } const b = e.target.closest('[data-a]'); if (b) { if (b.tagName === 'A') return; e.preventDefault(); acciones(b); } else if (e.target === $('me') && !asignando) $('me').hidden = true; });
+raiz.addEventListener('input', e => { if (e.target.id === 'bq') { busq = e.target.value; $('bqr').innerHTML = buscarHtml(busq); } });
 raiz.addEventListener('change', e => { const c = e.target.dataset.c; if (c === 'estado') { estadoInc = e.target.value; pintar(); } else if (c === 'zona') { zonaInc = e.target.value; pintar(); } else if (c === 'franja') { PA.franja = +e.target.value; guardarPA(); pintar(); } else if (c === 'dia') { PA.dia = +e.target.value; guardarPA(); pintar(); if (!cierresAlDia()) cargarCierres(); } });
 raiz.addEventListener('change', e => {
   const j = e.target.dataset.j; if (j == null) return;
