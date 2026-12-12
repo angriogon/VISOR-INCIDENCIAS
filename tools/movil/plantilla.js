@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.13.1';
+const MOVIL_VERSION = '1.13.2';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -96,6 +96,9 @@ const isoHoy = d => iso(d);   // para festivosNacionales (copia de app.js)
 const hoyEs = () => { const x = new Date(); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0') + '/' + x.getFullYear(); };
 const hora = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Iconos: todos del mismo dibujo (trazo 2, 24×24) y del mismo tamaño
+const IC = { buscar: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', recargar: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/>', mas: '<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>', cerrar: '<path d="M6 6l12 12M18 6 6 18"/>', volver: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', borrar: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
+const ic = (n, t) => `<svg viewBox="0 0 24 24" width="${t || 22}" height="${t || 22}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const plural = (n, s) => n + ' ' + s + (n === 1 ? '' : 's');
 const estadoColor = e => ESTADO_COLOR[norm(e)] || (/cerrad|operativo/.test(norm(e)) ? '#5f8f6a' : '#7d8790');
 const esCerrado = e => /cerrad/i.test(e || '');
@@ -574,7 +577,7 @@ header{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;backg
 header h1{font-size:18px;margin:0;flex:none}
 #est{flex:1;min-width:0;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.ib{width:44px;height:44px;border-radius:10px;font-size:20px;flex:none}
+.ib{width:44px;height:44px;border-radius:10px;font-size:20px;flex:none;display:inline-grid;place-items:center;color:var(--ink);padding:0}
 #bar{flex:none;height:3px;background:var(--marca);width:0;transition:width .3s}
 #av{flex:none;padding:10px 12px;background:var(--p2);font-size:14px;border-bottom:1px solid var(--line)}
 #v{flex:1;overflow:auto;padding:12px;overscroll-behavior:contain}
@@ -653,12 +656,12 @@ h2.hu{color:var(--rojo)}
 .nota{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--p2);font-size:13px}.nota span{flex:1}
 .okm{color:var(--ok);font-weight:600}.mat.sede{color:var(--marca);background:color-mix(in srgb,var(--marca) 12%,transparent);margin-right:4px}.atn.rec{border-color:var(--ok)}
 .sg{display:flex;gap:2px;padding:3px;background:var(--p2);border:1px solid var(--line);border-radius:12px;margin:2px 0 10px}.sg button{flex:1;min-width:0;min-height:38px;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sg button.on{background:var(--panel);color:var(--marca);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.14)}.sg.sg6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.aj{gap:8px;padding:12px 14px}.ajh{display:flex;align-items:center;gap:8px}.ajh h3{font-size:18px}.ajh small{flex:1;color:var(--dim);font-size:12px}.ib.x{font-size:18px;color:var(--dim);width:38px;height:38px}
+.aj{gap:8px;padding:12px 14px}.ajh{display:flex;align-items:center;gap:8px}.ajh h3{font-size:18px}.ajh small{flex:1;color:var(--dim);font-size:12px}.ib.x{color:var(--dim);width:38px;height:38px}
 .ajs{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:grid;gap:5px}.ajs .sg{margin:0 0 4px;padding:2px}.ajs .sg button{min-height:32px;font-size:14px}.ajt{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}.ajn{font-size:12px;color:var(--dim);line-height:1.35}
 .ajf{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}.ajf small{color:var(--dim);font-size:11px}.ajf input,.ajd select,.bqh input{height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);padding:0 6px;font:inherit;font-size:14px;margin:0}.ajr{display:flex;align-items:center;gap:4px}.ajr i{color:var(--dim);font-style:normal}
 .ajd{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px}.ajd label{display:flex;align-items:center;gap:4px;min-width:0}.ajd span{color:var(--dim)}.ajd select{flex:1;min-width:0}
 .ajs details{border-top:1px solid var(--line);padding-top:6px;display:grid;gap:6px}.ajs summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:30px}.ajs summary::-webkit-details-marker{display:none}.ajs details[open]{gap:6px}.ajst{font-size:13px;font-weight:700;color:var(--dim)}.ajst.ok{color:var(--ok)}.ajst.av{color:var(--aviso)}
-.ajl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ajl button{display:grid;justify-items:center;gap:2px;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:12px;font-weight:600;color:var(--ink);padding:4px}.ajl button span{font-size:16px;color:var(--dim)}.ajl button.mal,.ajl button.mal span{color:var(--rojo)}.ajv{text-align:center;font-size:11px;color:var(--dim)}
+.ajl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ajl button{display:grid;justify-items:center;gap:2px;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:12px;font-weight:600;color:var(--ink);padding:4px}.ajl button svg{color:var(--dim)}.ajl button.mal,.ajl button.mal svg{color:var(--rojo)}.ajv{text-align:center;font-size:11px;color:var(--dim)}
 .bq{align-content:start;min-height:70%}.bqh{display:flex;gap:8px;align-items:center}.bqh input{flex:1;height:46px;font-size:16px;padding:0 12px;border-radius:12px;background:var(--bg)}
 .hoyp{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--marca);color:var(--panel)}.hoyn{color:var(--marca);font-weight:800}
 .hoyb{border:2px solid var(--marca);border-radius:14px;padding:8px 8px 2px;margin:6px 0 12px;background:color-mix(in srgb,var(--marca) 8%,var(--bg))}.hoyh{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px}.hoyh b{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--marca)}.hoyh span{font-size:12px;color:var(--dim)}
@@ -669,7 +672,7 @@ h2.hu{color:var(--rojo)}
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
 </style>
-<div id="r"><header><h1 id="ti"></h1><div id="est" role="status"></div><button class="ib" data-a="cargar" aria-label="Actualizar">⟳</button><button class="ib" data-a="buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><button class="ib" data-a="menu" aria-label="Ajustes">⋮</button></header>
+<div id="r"><header><h1 id="ti"></h1><div id="est" role="status"></div><button class="ib" data-a="cargar" aria-label="Actualizar">${ic('recargar')}</button><button class="ib" data-a="buscar" aria-label="Buscar">${ic('buscar')}</button><button class="ib" data-a="menu" aria-label="Ajustes">${ic('mas')}</button></header>
 <div id="bar"></div><div id="av" hidden></div><main id="v"></main>
 <nav aria-label="Secciones"><button data-a="tab" data-v="hoy">Hoy</button><button data-a="tab" data-v="sin">Sin asignar<i id="nSin"></i><b class="bd" id="bSin" hidden></b></button><button data-a="tab" data-v="inc">Incidencias</button><button data-a="tab" data-v="act">Actividad<b class="bd" id="bAct" hidden></b></button></nav>
 <div id="fi" hidden></div><div id="me" hidden></div></div>`;
@@ -919,7 +922,7 @@ function abrirMenu() {
   const m = $('me'), sv = srvCfg(), ok = sv && EQ && !eqEstado;
   const sg = (l, cur, a, cls) => `<div class="sg${cls ? ' ' + cls : ''}">${l.map(([v, t]) => `<button class="${cur === v ? 'on' : ''}" data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
   m.innerHTML = `<div class="hoja aj" role="dialog" aria-label="Ajustes">
-    <div class="ajh"><h3>Ajustes</h3><small>v${MOVIL_VERSION}</small><button class="ib x" data-a="cmenu" aria-label="Cerrar">✕</button></div>
+    <div class="ajh"><h3>Ajustes</h3><small>v${MOVIL_VERSION}</small><button class="ib x" data-a="cmenu" aria-label="Cerrar">${ic('cerrar')}</button></div>
     <div class="ajs">
       <div class="ajt">Perfil</div>${sg(PERFILES.map(p => [p, p]), E.perfil, 'perfil', 'sg6')}
       <div class="ajt">Carga</div>${sg([['auto', 'Auto'], ['completa', 'Completa'], ['rapida', 'Rápida']], PA.modo, 'modo')}
@@ -931,14 +934,14 @@ function abrirMenu() {
         <label class="lb">Clave<input id="srvC" type="password" value="" placeholder="${sv ? 'Guardada · escribe solo para cambiarla' : ''}" autocomplete="off"></label>
         <button class="fila prim" data-a="srvguardar">Guardar y comprobar</button>${sv ? '<button class="fila" data-a="srvquitar">Quitar el servidor</button>' : ''}<div class="ajn">${esc(eqResumen())}</div></details>
     </div>
-    <div class="ajl"><button data-a="completa"><span>⟳</span>Cargar todo</button><button data-a="salir"><span>↩</span>Volver a ATGO</button><button class="mal" data-a="borrar"><span>✕</span>Borrar datos</button></div>
+    <div class="ajl"><button data-a="completa">${ic('recargar', 20)}Cargar todo</button><button data-a="salir">${ic('volver', 20)}Volver a ATGO</button><button class="mal" data-a="borrar">${ic('borrar', 20)}Borrar datos</button></div>
     <div class="ajv">${esc(almResumen())}</div></div>`;
   m.hidden = false;
 }
 // Buscar: número, sede, cliente, pueblo, referencia o técnico (siglas o nombre) entre lo cargado
 function abrirBuscar() {
   const m = $('me');
-  m.innerHTML = `<div class="hoja bq" role="dialog" aria-label="Buscar"><div class="bqh"><input id="bq" type="search" enterkeyhint="search" placeholder="Nº, sede, cliente, pueblo o técnico" value="${esc(busq)}" autocomplete="off" spellcheck="false" aria-label="Buscar"><button class="ib x" data-a="cmenu" aria-label="Cerrar">✕</button></div><div id="bqr" class="lista">${buscarHtml(busq)}</div></div>`;
+  m.innerHTML = `<div class="hoja bq" role="dialog" aria-label="Buscar"><div class="bqh"><input id="bq" type="search" enterkeyhint="search" placeholder="Nº, sede, cliente, pueblo o técnico" value="${esc(busq)}" autocomplete="off" spellcheck="false" aria-label="Buscar"><button class="ib x" data-a="cmenu" aria-label="Cerrar">${ic('cerrar')}</button></div><div id="bqr" class="lista">${buscarHtml(busq)}</div></div>`;
   m.hidden = false; const i = $('bq'); i.focus(); i.select();
 }
 function buscarHtml(q) {
