@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.6.0';
+const MOTOR_VERSION = '0.6.1';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -125,6 +125,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sombra (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, key TEXT, zona TEXT, real TEXT, op1 TEXT, op2 TEXT, op3 TEXT, prop_at INTEGER, top1 INTEGER, top3 INTEGER);
   CREATE INDEX IF NOT EXISTS sombra_at ON sombra(at);
 `);
+// 0.6.1: «final» = el técnico que tiene el ticket una hora después (si se reasigna al momento, cuenta ese)
+try { db.exec('ALTER TABLE sombra ADD COLUMN final TEXT'); } catch (e) { /* ya existe */ }
 const qs = {
   prop: db.prepare('SELECT * FROM propuesta WHERE key = ?'),
   ponProp: db.prepare('INSERT INTO propuesta (key, primera, at, zona, op1, op2, op3) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at, zona = excluded.zona, op1 = excluded.op1, op2 = excluded.op2, op3 = excluded.op3'),
@@ -132,6 +134,21 @@ const qs = {
   viejas: db.prepare('DELETE FROM propuesta WHERE at < ?'),
   comparar: db.prepare('INSERT INTO sombra (at, key, zona, real, op1, op2, op3, prop_at, top1, top3) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
 };
+// Pasada una hora de cada comparación, top1/top3 se recalculan con el técnico que se ha quedado el ticket
+const qsFinal = {
+  pend: db.prepare('SELECT id, key, at, real, op1, op2, op3 FROM sombra WHERE final IS NULL AND at < ?'),
+  ult: db.prepare("SELECT despues FROM evento WHERE key = ? AND campo = 'operario' AND at >= ? AND at <= ? ORDER BY at DESC, id DESC LIMIT 1"),
+  pon: db.prepare('UPDATE sombra SET final = ?, top1 = ?, top3 = ? WHERE id = ?')
+};
+function afinarSombra() {
+  try {
+    for (const x of qsFinal.pend.all(Date.now() - 3600000)) {
+      const u = qsFinal.ult.get(x.key, x.at, x.at + 3600000), d = String(u && u.despues || '').trim().toUpperCase();
+      const f = d && !/^XXX/.test(d) ? d : x.real, ops = [x.op1, x.op2, x.op3].filter(Boolean);
+      qsFinal.pon.run(f, x.op1 && x.op1 === f ? 1 : 0, ops.includes(f) ? 1 : 0, x.id);
+    }
+  } catch (e) { fallo('Sombra (técnico final): ' + e.message); }
+}
 // Una incidencia pasa de la bolsa (XXX…) a un técnico: ¿era el que proponía la sombra?
 function compararSombra(key, antes, despues, at) {
   const de = String(antes || ''), a = String(despues || '').trim().toUpperCase();
@@ -578,5 +595,6 @@ try {
   await revisar();
   setInterval(revisar, 30000);
   setTimeout(() => { cicloSombra(); setInterval(cicloSombra, 60000); }, 20000);
+  afinarSombra(); setInterval(afinarSombra, 10 * 60000);
 } catch (e) { fallo('Arranque: ' + e.message); process.exit(1); }
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { log('Parando'); try { await ctx.close(); } catch (e) {} db.close(); process.exit(0); });

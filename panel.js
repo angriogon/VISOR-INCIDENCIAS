@@ -30,8 +30,11 @@ function zonaComodin(op) {
 }
 function zonaPool(r) {
   const z = zonaComodin(r.operario) || zonaDeTexto(String(r.desOperario || '').replace(/^PENDIENTE( DE)? ASIGNAR\s*/i, ''));
+  const t = zonaTicket(r);   // por el sitio real (hilo, si la sede es genérica) o la provincia
+  // La bolsa de Sevilla también trae tickets de Córdoba o Badajoz: manda la provincia si es otra zona del mismo DSP
+  const zb = n => ZONAS_BASE.find(x => x.nombre === n), a = zb(z), b = zb(t);
+  if (a && b && t !== z && !b.dispatcher && (a.dsp || 'DSP1') === (b.dsp || 'DSP1')) return t;
   if (z) return z;
-  const t = zonaTicket(r);   // por provincia
   if (t) return t;
   // Otras zonas: el nombre del comodín sin 'PENDIENTE ASIGNAR' (p. ej. MADRID)
   const d = String(poolOpsDesc[cleanInitials(r.operario)] || r.desOperario || '').replace(/^PENDIENTE( DE)? ASIGNAR\s*/i, '').replace(/[()]/g, '').trim();
@@ -134,8 +137,8 @@ function recExtra(x) { return (x.hab === false ? ' · sin esa habilidad' : '') +
 // Usa las coordenadas guardadas por el mapa (población o dirección; precargarGeo sitúa también las de Sin asignar).
 // Sin coordenadas, cuenta solo la misma población. No pregunta nada en el momento: recomendar sigue siendo instantáneo.
 const CERCA_KM = 25, CERCA_DIAS = 7;
-function pobTexto(r) { return [r.poblacion, r.provincia].filter(x => x && x !== 'NULL').join(', '); }
-function coordsDe(r) { const p = pobTexto(r); return (p && geoCache[norm(p)]) || geoCache[norm(direccionMaps(r))] || null; }
+function pobTexto(r) { const l = lugarHilo(r); return l ? l.pob + ', ' + l.prov : [r.poblacion, r.provincia].filter(x => x && x !== 'NULL').join(', '); }
+function coordsDe(r) { const p = pobTexto(r); return (p && geoCache[norm(p)]) || (lugarHilo(r) ? null : geoCache[norm(direccionMaps(r))]) || null; }   // sede genérica: su dirección es la oficina central
 function kmEntre(a, b) {
   const rad = x => x * Math.PI / 180, dLa = rad(b[0] - a[0]), dLo = rad(b[1] - a[1]);
   const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLo / 2) ** 2;
@@ -294,7 +297,7 @@ function sinFila(r, enBuzon) {
   const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
   const rec = recomendar(r, hoy) || [];   // zona conocida: recomendados primero; si no, "Elige técnico…"
   // Población y provincia una sola vez si coinciden («MALAGA, MALAGA» → «MALAGA»)
-  const lugar = [...new Set([r.poblacion, r.provincia].filter(Boolean).map(x => String(x).trim()))].filter((x, i, a) => !i || norm(x) !== norm(a[0])).join(', ') || r.domicilio || '';
+  const lh = lugarHilo(r), lugar = lh ? '📍 ' + lh.pob.toUpperCase() + ' (según el hilo)' : [...new Set([r.poblacion, r.provincia].filter(Boolean).map(x => String(x).trim()))].filter((x, i, a) => !i || norm(x) !== norm(a[0])).join(', ') || r.domicilio || '';
   const e = sinElec[k] || {};
   return `<div class="sa-row${mia ? '' : ' otra'}${e.on ? ' marcada' : ''}${olvidada(r) ? ' olvidada' : ''}" data-key="${esc(k)}" title="${esc(mot || '')}">
     <span class="sa-num"><input type="checkbox" class="sa-ck" id="sa-ck-${esc(k)}" ${e.on ? 'checked' : ''} onchange="if(this.checked&&!document.getElementById('sa-op-${jsq(k)}').value){this.checked=false;toast('Elige primero el técnico');return}sinSet('${jsq(k)}','on',this.checked);this.closest('.sa-row').classList.toggle('marcada',this.checked)" aria-label="Marcar para asignar">${numHtml(r)}</span>
@@ -610,7 +613,7 @@ function conflictos(f) {
 // Si no se puede saber el equipo, no hay marca.
 const REINC_DIAS = 10;
 const EQUIPO_PAL = [[/pistola|esc[aá]ner|lector/i, 'escáner'], [/impresora|ticketera/i, 'impresora'], [/caj[oó]n/i, 'cajón'], [/dat[aá]fono|pin ?pad|pinpad/i, 'datáfono'], [/pantalla|visor|monitor|t[aá]ctil/i, 'pantalla'], [/teclado/i, 'teclado'], [/balanza|b[aá]scula/i, 'balanza']];
-function sedeKey(r) { return norm((r.descCliente || r.cli || '') + '|' + (r.descSede || r.sede || '')); }
+function sedeKey(r) { const k = norm((r.descCliente || r.cli || '') + '|' + (r.descSede || r.sede || '')); return typeof sedeGenerica === 'function' && sedeGenerica(r) ? k + '|' + poblacionDe(r) : k; }   // sede genérica: cada sitio es una sede
 function equipoDe(texto, elemento) {
   const t = String(texto || '');
   const it = /\bIT[\s-]?(\d{3,})\b/i.exec(t);
@@ -823,7 +826,7 @@ function geocodificar(dir) {
   return p;
 }
 // ¿Ya se sabe dónde está, sin preguntar a Nominatim?
-function situadoYa(r) { const k = norm(direccionMaps(r)); if (geoCache[k]) return true; const pob = norm([r.poblacion, r.provincia].filter(Boolean).join(', ')); return k in geoCache && (!pob || pob in geoCache); }
+function situadoYa(r) { if (lugarHilo(r)) return norm(pobTexto(r)) in geoCache; const k = norm(direccionMaps(r)); if (geoCache[k]) return true; const pob = norm([r.poblacion, r.provincia].filter(Boolean).join(', ')); return k in geoCache && (!pob || pob in geoCache); }
 // Precarga en segundo plano: las visitas de los próximos 7 días, para que el mapa abra ya situado.
 // Una sola a la vez, como mucho 150 por sesión, y nunca con el mapa abierto (el mapa tiene prioridad).
 let geoPrecargando = false, geoPrecargadas = 0;
@@ -846,6 +849,7 @@ async function precargarGeo() {
 }
 // Dirección completa; si Nominatim no la encuentra, la población (se marca como aproximada).
 async function situar(r) {
+  if (lugarHilo(r)) { const ll = await geocodificar(pobTexto(r)); return ll ? { ll, aprox: true } : null; }   // sede genérica: el pueblo del hilo
   let ll = await geocodificar(direccionMaps(r));
   if (ll) return { ll, aprox: false };
   const pob = [r.poblacion, r.provincia].filter(Boolean).join(', ');

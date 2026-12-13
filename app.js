@@ -12,7 +12,7 @@ const ZONAS_BASE = [
   { nombre:'CÁDIZ',          ops:['EACL','AAR','DSJ','JRHG'] },
   { nombre:'CEUTA',          ops:['JIFC'], apoyo:['DSJ','AAR','EACL','JRHG'] },
   { nombre:'MELILLA',        ops:['PHEP'], apoyo:['JVR','ILG','FMNT','MMHG'] },
-  { nombre:'EXTREMADURA',    ops:['MLOR'] },
+  { nombre:'EXTREMADURA',    ops:['MLOR'], apoyo:['DSG','ACAB','CLH','JGAM'] },
   // DSP2 · Cataluña y Levante
   { nombre:'MURCIA',            ops:['RUFB','GAS'], dsp:'DSP2' },
   { nombre:'ALICANTE',          ops:['JLAR','DOB','FMDT'], dsp:'DSP2' },

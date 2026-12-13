@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.13.2';
+const MOVIL_VERSION = '1.14.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -250,7 +250,13 @@ const ticket = k => todas().find(r => r.key === k) || E.salidas[k] || E.fuera[k]
 const cad = r => { const d = E.der[r.key]; return d && d.cad && !sinSla(r) ? d.cad : null; };
 const zonaPool = r => {
   const op = cleanInitials(r.operario), d = String(E.poolDesc[op] || r.desOperario || '').replace(/^PENDIENTE( DE)? ASIGNAR\s*/i, '');
-  return POOL_ZONA[op] || zonaDeTexto(d) || zonaDeTexto(r.provincia) || zonaDeTexto(r.poblacion) || (d.replace(/[()]/g, '').trim().toUpperCase() || 'OTRA ZONA');
+  const z = POOL_ZONA[op] || zonaDeTexto(d);
+  // Sede genérica (la del cliente, p. ej. Carrefour en S. S. de los Reyes): su provincia no dice dónde es
+  const t = r.descSede && norm(r.descSede) === norm(r.descCliente || '') ? null : zonaDeTexto(r.provincia) || zonaDeTexto(r.poblacion);
+  // La bolsa de Sevilla también trae tickets de Córdoba o Badajoz: manda la provincia si es otra zona del mismo DSP (como la PWA)
+  const zb = n => ZONAS_BASE.find(x => x.nombre === n), a = zb(z), b = zb(t);
+  if (a && b && t !== z && !b.dispatcher && (a.dsp || 'DSP1') === (b.dsp || 'DSP1')) return t;
+  return z || t || (d.replace(/[()]/g, '').trim().toUpperCase() || 'OTRA ZONA');
 };
 const cadTexto = c => { const d = new Date(c.ts), h = c.conHora ? ' ' + hora(c.ts) : ''; return iso(d) === iso() ? 'hoy' + h : iso(d) === iso(new Date(Date.now() + 86400000)) ? 'mañana' + h : DIAS[d.getDay()].slice(0, 3) + ' ' + d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + h; };
 

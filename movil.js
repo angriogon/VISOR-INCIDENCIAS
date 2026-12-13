@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.13.2';
+const MOVIL_VERSION = '1.14.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -35,7 +35,7 @@ const ZONAS_BASE = [
   { nombre:'CÁDIZ',          ops:['EACL','AAR','DSJ','JRHG'] },
   { nombre:'CEUTA',          ops:['JIFC'], apoyo:['DSJ','AAR','EACL','JRHG'] },
   { nombre:'MELILLA',        ops:['PHEP'], apoyo:['JVR','ILG','FMNT','MMHG'] },
-  { nombre:'EXTREMADURA',    ops:['MLOR'] },
+  { nombre:'EXTREMADURA',    ops:['MLOR'], apoyo:['DSG','ACAB','CLH','JGAM'] },
   // DSP2 · Cataluña y Levante
   { nombre:'MURCIA',            ops:['RUFB','GAS'], dsp:'DSP2' },
   { nombre:'ALICANTE',          ops:['JLAR','DOB','FMDT'], dsp:'DSP2' },
@@ -130,7 +130,7 @@ function cadNivel(c) {
   return h < 0 ? 'venc' : h < 24 ? 'urg' : h < 72 ? 'pronto' : 'ok';
 }
 function zonaDeTexto(t) { const p = norm(t || ''); if (!p || p === 'null') return null; for (const [re, z] of PROV_RE) if (re.test(p)) return z; return null; }
-function poblacionDe(r) { return norm(r.poblacion || String(r.domicilio || '').split(',').pop()); }
+function poblacionDe(r) { const l = typeof lugarHilo === 'function' ? lugarHilo(r) : null; return l ? l.pob : norm(r.poblacion || String(r.domicilio || '').split(',').pop()); }
 function pascua(y){
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
   const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
@@ -144,7 +144,7 @@ function festivosNacionales(y){
   return festCache[y] = [f(1, 1, 'Año Nuevo'), f(1, 6, 'Reyes'), [isoHoy(vs), 'Viernes Santo'], f(5, 1, 'Fiesta del Trabajo'), f(8, 15, 'Asunción'),
     f(10, 12, 'Fiesta Nacional'), f(11, 1, 'Todos los Santos'), f(12, 6, 'Constitución'), f(12, 8, 'Inmaculada'), f(12, 25, 'Navidad')];
 }
-function sedeKey(r) { return norm((r.descCliente || r.cli || '') + '|' + (r.descSede || r.sede || '')); }
+function sedeKey(r) { const k = norm((r.descCliente || r.cli || '') + '|' + (r.descSede || r.sede || '')); return typeof sedeGenerica === 'function' && sedeGenerica(r) ? k + '|' + poblacionDe(r) : k; }
 const ymdToEs = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 const hhmm = (iso) => { const t = isoTs(iso); if (!t) return ''; const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 function proyectoDe(t) { const v = t.numProy ?? t.codProyecto ?? t.codProy ?? null; return v === null || v === undefined || v === 'NULL' ? null : String(v).trim(); }
@@ -537,7 +537,13 @@ const ticket = k => todas().find(r => r.key === k) || E.salidas[k] || E.fuera[k]
 const cad = r => { const d = E.der[r.key]; return d && d.cad && !sinSla(r) ? d.cad : null; };
 const zonaPool = r => {
   const op = cleanInitials(r.operario), d = String(E.poolDesc[op] || r.desOperario || '').replace(/^PENDIENTE( DE)? ASIGNAR\s*/i, '');
-  return POOL_ZONA[op] || zonaDeTexto(d) || zonaDeTexto(r.provincia) || zonaDeTexto(r.poblacion) || (d.replace(/[()]/g, '').trim().toUpperCase() || 'OTRA ZONA');
+  const z = POOL_ZONA[op] || zonaDeTexto(d);
+  // Sede genérica (la del cliente, p. ej. Carrefour en S. S. de los Reyes): su provincia no dice dónde es
+  const t = r.descSede && norm(r.descSede) === norm(r.descCliente || '') ? null : zonaDeTexto(r.provincia) || zonaDeTexto(r.poblacion);
+  // La bolsa de Sevilla también trae tickets de Córdoba o Badajoz: manda la provincia si es otra zona del mismo DSP (como la PWA)
+  const zb = n => ZONAS_BASE.find(x => x.nombre === n), a = zb(z), b = zb(t);
+  if (a && b && t !== z && !b.dispatcher && (a.dsp || 'DSP1') === (b.dsp || 'DSP1')) return t;
+  return z || t || (d.replace(/[()]/g, '').trim().toUpperCase() || 'OTRA ZONA');
 };
 const cadTexto = c => { const d = new Date(c.ts), h = c.conHora ? ' ' + hora(c.ts) : ''; return iso(d) === iso() ? 'hoy' + h : iso(d) === iso(new Date(Date.now() + 86400000)) ? 'mañana' + h : DIAS[d.getDay()].slice(0, 3) + ' ' + d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + h; };
 

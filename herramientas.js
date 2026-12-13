@@ -215,15 +215,78 @@ const PROV_RE = Object.entries(PROV_ZONA).map(([k, z]) => [new RegExp('(^|[^a-z0
 // Zona que nombra un texto (provincia, población o nombre de comodín), o null
 function zonaDeTexto(t) { const p = norm(t || ''); if (!p || p === 'null') return null; for (const [re, z] of PROV_RE) if (re.test(p)) return z; return null; }
 function zonaTicket(r) {
-  for (const txt of [r.provincia, r.poblacion, r.domicilio]) {
+  const l = lugarHilo(r); if (l) return l.zona;
+  if (!sedeGenerica(r)) for (const txt of [r.provincia, r.poblacion, r.domicilio]) {
     const p = norm(txt || ''); if (!p || p === 'null') continue;
     for (const [re, z] of PROV_RE) if (re.test(p)) return z;
   }
   const z = zonaDe(r.operario);
   return z === 'DISPATCHER' || z === 'SIN ZONA' ? null : z;
 }
-function poblacionDe(r) { return norm(r.poblacion || String(r.domicilio || '').split(',').pop()); }
-// Mismo cálculo que Sin asignar (recomendar, panel.js): misma sede, menos visitas ese día, misma población o cerca otro día, apoyo al final
+function poblacionDe(r) { const l = typeof lugarHilo === 'function' ? lugarHilo(r) : null; return l ? l.pob : norm(r.poblacion || String(r.domicilio || '').split(',').pop()); }
+// ===== Sede genérica: la sede del ticket es la del cliente (su oficina central), no la tienda =====
+// Pasa con Carrefour (San Sebastián de los Reyes), AMAYA (Isla de la Cartuja)… El sitio real se lee en el hilo:
+// el código de centro («Cod. centro: 0126», «Código centro/plataforma/sede: 006F») si otra incidencia tiene esa sede,
+// o el primer pueblo conocido que se nombra (de las incidencias cargadas o de PUEBLOS), del mensaje más antiguo al más nuevo.
+function sedeGenerica(r) { const s = norm(r && r.descSede || ''); return !!s && s === norm(r.descCliente || ''); }
+// Municipios de más de ~10 000 habitantes de las provincias de DSP1 (las incidencias cargadas añaden el resto).
+// Sin los que también son palabras o apellidos corrientes (Pilas, Paradas, Pizarra, Cabra, Vera, Rota…)
+const PUEBLOS = {
+  sevilla: 'Sevilla,Dos Hermanas,Alcalá de Guadaíra,Utrera,Mairena del Aljarafe,Écija,La Rinconada,Los Palacios y Villafranca,Coria del Río,Carmona,Morón de la Frontera,Lebrija,Camas,Tomares,San Juan de Aznalfarache,Bormujos,La Algaba,Arahal,Marchena,Lora del Río,Osuna,Estepa,Brenes,Gines,Espartinas,Sanlúcar la Mayor,Castilleja de la Cuesta,Las Cabezas de San Juan,El Viso del Alcor,Mairena del Alcor,Cantillana,Gelves,Valencina de la Concepción,Bollullos de la Mitación,Fuentes de Andalucía,La Puebla de Cazalla,Salteras,Palomares del Río,Umbrete,Villanueva del Ariscal,Aznalcázar,Benacazón,Guillena,La Puebla del Río,Constantina,Cazalla de la Sierra',
+  huelva: 'Huelva,Lepe,Almonte,Moguer,Ayamonte,Isla Cristina,Cartaya,Palos de la Frontera,Aljaraque,Punta Umbría,Bollullos Par del Condado,La Palma del Condado,Valverde del Camino,Gibraleón,San Juan del Puerto,Rociana del Condado,Mazagón,Matalascañas,Aracena,Minas de Riotinto,Nerva',
+  cordoba: 'Córdoba,Lucena,Puente Genil,Montilla,Priego de Córdoba,Palma del Río,Baena,Pozoblanco,Aguilar de la Frontera,Peñarroya-Pueblonuevo,Fernán Núñez,Rute,La Carlota,Montoro,Villanueva de Córdoba,Hinojosa del Duque,Castro del Río,Bujalance,Posadas,Fuente Palmera,Villafranca de Córdoba',
+  jaen: 'Jaén,Linares,Andújar,Úbeda,Martos,Alcalá la Real,Bailén,La Carolina,Baeza,Torredonjimeno,Mancha Real,Villacarrillo,Jódar,Alcaudete,Torredelcampo,Cazorla,Villanueva del Arzobispo,Huelma',
+  granada: 'Granada,Motril,Almuñécar,Armilla,Maracena,Loja,Baza,Las Gabias,Guadix,Atarfe,Santa Fe,La Zubia,Huétor Vega,Ogíjares,Cúllar Vega,Churriana de la Vega,Pinos Puente,Salobreña,Íllora,Albolote,Peligros,Alhendín,Huétor Tájar,Montefrío,Iznalloz,Órgiva,Pulianas,Cenes de la Vega,Vegas del Genil,Fuente Vaqueros',
+  almeria: 'Almería,Roquetas de Mar,El Ejido,Níjar,Vícar,Adra,Huércal-Overa,Huércal de Almería,Berja,Pulpí,Albox,Mojácar,Garrucha,Cuevas del Almanzora,Carboneras,La Mojonera,Viator,Olula del Río,Macael,Aguadulce',
+  malaga: 'Málaga,Marbella,Mijas,Vélez-Málaga,Fuengirola,Torremolinos,Benalmádena,Estepona,Rincón de la Victoria,Antequera,Alhaurín de la Torre,Ronda,Cártama,Nerja,Alhaurín el Grande,Coín,Manilva,Torrox,Archidona,Álora,San Pedro Alcántara,Campillos,Casares,Torre del Mar,Arroyo de la Miel',
+  cadiz: 'Cádiz,Jerez de la Frontera,Algeciras,San Fernando,El Puerto de Santa María,Chiclana de la Frontera,Sanlúcar de Barrameda,La Línea de la Concepción,Puerto Real,Arcos de la Frontera,Barbate,San Roque,Los Barrios,Conil de la Frontera,Tarifa,Medina-Sidonia,Ubrique,Chipiona,Villamartín,Vejer de la Frontera,Olvera,Jimena de la Frontera,Trebujena,Bornos,Puerto Serrano,Sotogrande,Palmones',
+  ceuta: 'Ceuta', melilla: 'Melilla',
+  badajoz: 'Badajoz,Mérida,Don Benito,Almendralejo,Villanueva de la Serena,Zafra,Montijo,Villafranca de los Barros,Olivenza,Jerez de los Caballeros,Azuaga,Llerena,Fregenal de la Sierra,Guareña,Los Santos de Maimona,Talavera la Real,Puebla de la Calzada,Calamonte,San Vicente de Alcántara,Castuera',
+  caceres: 'Cáceres,Plasencia,Navalmoral de la Mata,Trujillo,Miajadas,Talayuela,Moraleja,Jaraíz de la Vera,Valencia de Alcántara,Arroyo de la Luz,Malpartida de Cáceres'
+};
+let pueblosIdx = null, pueblosN = -1, lugarCache = {};
+function pueblosLista() {
+  const vistos = typeof rows !== 'undefined' ? rows.length + (typeof poolRows !== 'undefined' ? poolRows.length : 0) : 0;
+  if (pueblosIdx && pueblosN === vistos) return pueblosIdx;
+  const m = new Map();
+  Object.entries(PUEBLOS).forEach(([pr, l]) => l.split(',').forEach(p => m.set(norm(p), { pob: norm(p), prov: pr })));
+  [...(typeof rows !== 'undefined' ? rows : []), ...(typeof poolRows !== 'undefined' ? poolRows : [])].forEach(x => {
+    if (sedeGenerica(x) || !x.poblacion || !zonaDeTexto(x.provincia)) return;
+    const p = norm(x.poblacion); if (p.length >= 4 && !m.has(p)) m.set(p, { pob: p, prov: norm(x.provincia) });
+  });
+  // Los nombres largos primero («Coria del Río» antes que «Coria»); provincias que también son capital, al final
+  pueblosIdx = [...m.values()].sort((a, b) => b.pob.length - a.pob.length).map(x => ({ ...x, re: new RegExp('(^|[^a-z0-9])' + x.pob.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)') }));
+  pueblosN = vistos; return pueblosIdx;
+}
+function lugarHilo(r) {
+  if (!r || !sedeGenerica(r) || typeof hilos === 'undefined') return null;
+  const k = tkey(r), h = hilos[k]; if (!h || !h.items || !h.items.length) return null;
+  const c = lugarCache[k]; if (c && c.at === h.at) return c.l;
+  const textos = h.items.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)).map(i => norm(i.t || '')).filter(t => t && !HILO_SISTEMA.some(re => re.test(t)));
+  let l = null;
+  const todas = [...(typeof rows !== 'undefined' ? rows : []), ...(typeof poolRows !== 'undefined' ? poolRows : [])];
+  for (const t of textos) {
+    const cod = /cod(?:igo|\.)?\s*(?:de\s*)?centro[^:]{0,25}:\s*([0-9a-z]{4})\b/.exec(t);
+    const x = cod && todas.find(y => !sedeGenerica(y) && norm(y.descSede || '').startsWith(cod[1] + '-') && y.poblacion);
+    if (x) { l = { pob: norm(x.poblacion), prov: norm(x.provincia || ''), por: 'código de centro ' + cod[1].toUpperCase() }; break; }
+  }
+  if (!l) for (const t of textos) {
+    let mejor = null;
+    for (const p of pueblosLista()) {
+      const re = new RegExp(p.re.source, 'g'); let m;
+      while ((m = re.exec(t))) {
+        // «Avda. de Utrera s/n Los Palacios»: el nombre de la calle no es el pueblo
+        if (/(avda|avenida|av|calle|c\/|ctra|carretera|camino|plaza|pza|paseo|pº|ronda|glorieta|urb|barrio)\.?\s*(de\s*(la\s*|los\s*|las\s*)?|del\s*)?$/.test(t.slice(Math.max(0, m.index - 16), m.index + 1))) continue;
+        if (!mejor || m.index < mejor.i) mejor = { i: m.index, p };
+        break;
+      }
+    }
+    if (mejor) { l = { pob: mejor.p.pob, prov: mejor.p.prov, por: 'hilo' }; break; }
+  }
+  if (l) { l.zona = zonaDeTexto(l.prov) || zonaDeTexto(l.pob); if (!l.zona) l = null; }
+  lugarCache[k] = { at: h.at, l };
+  return l;
+}// Mismo cálculo que Sin asignar (recomendar, panel.js): misma sede, menos visitas ese día, misma población o cerca otro día, apoyo al final
 function sugerirTecnico(r, fecha) {
   const lista = recomendar(r, fecha);
   return lista && lista.length ? { zona: zonaPool(r), fecha, lista } : null;
