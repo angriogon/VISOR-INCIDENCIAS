@@ -13,12 +13,29 @@ let jornadas = lsGet(JORN_KEY, {});
 let slaAvisados = lsGet(SLA_KEY, {});
 
 // ===== 1. Historial de cerradas (15 días) =====
+// Hora real del cierre: el primer mensaje del hilo desde el que el ticket sigue en un estado de cierre.
+// Sin hilo, la hora a la que Despacho vio que había salido (si estuvo cerrado varias horas, p. ej. en la tablet, no vale).
+function cierreTs(k) {
+  const h = typeof hilos !== 'undefined' && hilos[k]; if (!h || !h.items || !h.items.length) return null;
+  const l = h.items.filter(i => i.ts).sort((a, b) => a.ts - b.ts);
+  let ts = null;
+  for (let i = l.length - 1; i >= 0 && esCierre(l[i].e); i--) ts = l[i].ts;
+  return ts;
+}
+// Al llegar los hilos: corrige la hora de las cerradas que aún tienen la de detección
+function horaCierreHilos(keys) {
+  let n = 0;
+  keys.forEach(k => { const c = cerradas[k]; if (!c || c.tsReal) return; const t = cierreTs(k); if (t) { c.ts = t; c.tsReal = true; n++; } });
+  if (n) lsSet(CERR_KEY, cerradas);
+  return n;
+}
+function cerradasSinHora() { return Object.values(cerradas).filter(c => !c.tsReal && Date.now() - c.ts < 3 * 86400000).map(c => c.key); }
 function registrarCerrada(e, estado) {
   const k = e.key; if (!k || cerradas[k]) return;
   const r = rows.find(x => tkey(x) === k) || {};
   cerradas[k] = {
     key: k, num: e.num || r.num, op: cleanInitials(e.op || r.operario || ''), sede: e.sede || r.descSede || '', cli: e.cli || r.descCliente || '',
-    dir: r.domicilio || '', estado, ts: e.ts || Date.now(), fVisita: e.f || r.fVisita || '', motivo: motivoTexto(k), url: r.url || ATGO_URL + k,
+    dir: r.domicilio || '', estado, ts: cierreTs(k) || e.ts || Date.now(), tsReal: !!cierreTs(k), fVisita: e.f || r.fVisita || '', motivo: motivoTexto(k), url: r.url || ATGO_URL + k,
     elemento: r.elemento || '', ref: r.referencia || '', reg: (registro(r) || { getTime: () => 0 }).getTime() || 0   // para reincidencias por equipo
   };
   // Para los informes de COORD: proyecto y caducidad que tenía al cerrarse
@@ -42,7 +59,7 @@ function cerradasHtml(op) {
   if (!list.length) return '';
   return `<details class="cerr"><summary>Cerradas · últimos ${CERRADAS_DIAS} días (${list.length})</summary>
     ${list.map(c => `<div class="vh" data-key="${esc(c.key)}">
-      <span class="vh-i st-d">✓</span><span class="vh-h">${esc(cuando(c.ts))}</span>
+      <span class="vh-i st-d">✓</span><span class="vh-h${c.tsReal ? '' : ' aprox'}"${c.tsReal ? '' : ' title="Hora en que Despacho vio que se había cerrado (aún sin la del hilo)"'}>${esc(cuando(c.ts))}</span>
       <span class="vh-n"><span class="num mono">Nº ${esc(c.num)}</span></span>
       <span class="vh-s">${esc(c.sede || '—')}${c.motivo ? ` · <span class="vh-m">${esc(c.motivo.slice(0, 80))}</span>` : ''}</span>
       <span class="vh-st st-d">${esc(c.estado)}</span></div>`).join('')}

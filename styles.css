@@ -258,6 +258,7 @@ button.tarea:hover,.tarea .dsh:hover{background:var(--panel2)}
 .vh-i.st-p,.vh-st.st-p{color:var(--ink-faint)}
 .vh-h{font-family:'IBM Plex Mono',monospace;color:var(--ink)}
 .vh-h.late{color:var(--rojo-vivo);font-weight:600}
+.vh-h.aprox{color:var(--ink-faint);font-style:italic}
 .vh-n .num{color:var(--marca);font-weight:600;text-decoration:none;font-family:'IBM Plex Mono',monospace}
 .vh-s{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-dim)}
 .vh-m{color:var(--ink-faint)}

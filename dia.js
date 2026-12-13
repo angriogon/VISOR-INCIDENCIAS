@@ -265,6 +265,7 @@ function recibirHilos(h) {
     if (v && Array.isArray(v.items)) hilos[k] = { at: v.at || Date.now(), items: v.items.slice(0, 80).map(i => ({ ts: +i.ts || 0, u: String(i.u || ''), n: String(i.n || ''), e: String(i.e || ''), t: String(i.t || '').slice(0, 4000) })) };
   });
   Object.entries(h).forEach(([k, v]) => { if (v && Array.isArray(v.items)) { try { detectarComentarios(k, h.__prev && h.__prev[k], hilos[k]); registrarDuraciones(k); } catch (e) { console.warn(e); } } });
+  try { if (horaCierreHilos(Object.keys(h))) refreshVisible(); } catch (e) { console.warn(e); }   // hora real de las cerradas (herramientas.js)
   // Se olvidan los hilos de tickets que ya no están (salvo que tengan nota) tras 14 días
   const vivos = new Set(rows.map(tkey));
   Object.keys(hilos).forEach(k => { if (!vivos.has(k) && !notas[k] && Date.now() - hilos[k].at > 14 * 86400000) delete hilos[k]; });
@@ -278,7 +279,7 @@ function hilosTrasCarga(nuevos) {
   const changed = new Set((nuevos || []).map(e => e.key));
   const hoy = todayStr();
   const viejo = Date.now() - 10 * 60000;
-  pedirHilos(rows.filter(r => !hilos[tkey(r)] || hilos[tkey(r)].at < viejo || changed.has(tkey(r)) || (r.fVisita === hoy && esPresencial(r))).map(tkey));
+  pedirHilos([...rows.filter(r => !hilos[tkey(r)] || hilos[tkey(r)].at < viejo || changed.has(tkey(r)) || (r.fVisita === hoy && esPresencial(r))).map(tkey), ...cerradasSinHora()]);
   pedirEstados(estadosPendientes());   // reintenta los que no se pudieron consultar
 }
 
