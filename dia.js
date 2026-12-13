@@ -799,7 +799,7 @@ function renderDia(force) {
     ${diaCifrasHtml(cads, cadV, cadU, sin)}
     <div class="dia-ca">${diaGrupo('gAhora', 'Ahora', ahoraHtml())}
     ${diaGrupo('gPend', 'Pendiente por tipo', `<div class="tareas">${tareas.length ? tareas.map(tareaHtml).join('') : `<div class="tarea-ok">${ico('ok')} Nada pendiente: sin caducidades ni incidencias sin asignar.</div>`}</div>`)}</div>
-    <div class="dia-eq">${diaGrupo('gEquipo', 'Tu equipo', equipoHtml())}</div>
+    <div class="dia-der"><div class="dia-eq">${diaGrupo('gEquipo', 'Tu equipo', equipoHtml())}</div>
     <div class="dia-cb">${diaGrupo('gSeg', 'Seguimiento', pilotoHtml() + `
     <section class="dsec" id="secNov">
       <div class="dsh"><h2>Novedades</h2><small>${nv.length ? `<b class="dia-nv">${nv.length} sin ver</b> · ` : ''}${evHoy} hoy</small>
@@ -808,7 +808,7 @@ function renderDia(force) {
       ${Object.keys(porTipo).length > 1 ? `<div class="nov-tipos">${Object.keys(NOV_TIPOS).filter(t => porTipo[t]).map(t => `<button class="nov-t${novTipo === t ? ' on' : ''}" aria-pressed="${novTipo === t}" onclick="novTipo=novTipo==='${t}'?'':'${t}';renderDia()"><b>${porTipo[t]}</b> ${NOV_TIPOS[t]}</button>`).join('')}</div>` : ''}
       ${feed.length ? `<ul class="feed">${feed.map(evLi).join('')}</ul>`
         : `<div class="dempty">${segSnap.start ? (novFiltro === 'nv' ? 'Todo visto.' + (ultimos.length ? ' Lo último de hoy:' : ' Despacho compara cada actualización de ATGO y te muestra aquí lo que cambie.') : 'Sin cambios en este periodo.') : 'Empezará a detectar cambios en la próxima actualización de ATGO.'}</div>${ultimos.length ? `<ul class="feed vistos">${ultimos.map(evLi).join('')}</ul>` : ''}`}
-    </section>`)}</div>
+    </section>`)}</div></div>
   </div>`;
   aplicarPliegues(root);
 }

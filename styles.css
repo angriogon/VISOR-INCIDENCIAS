@@ -922,7 +922,7 @@ body.densa .tg-n span{font-size:12px}
    Menú lateral con las pestañas y las herramientas, tonos claros, tarjetas redondeadas y Mi día en dos columnas.
    En tema oscuro mandan los colores oscuros de siempre (más específicos que html.dn). */
 .dn-solo,.dn-ico,.dn-side{display:none}
-.dia-ca,.dia-cb,.dia-eq{display:contents}
+.dia-ca,.dia-cb,.dia-eq,.dia-der{display:contents}
 html.dn{--bg:#f3f5f9;--panel:#ffffff;--panel2:#f1f4f8;--line:#e4e8ef;--ink:#1b2330;--ink-dim:#4a5260;--ink-faint:#5b6472;--radius:12px;--dn-sombra:0 1px 2px rgba(20,30,50,.04),0 4px 14px rgba(20,30,50,.05)}
 html.dn .dn-solo{display:block}
 html.dn body{padding-left:244px}
@@ -979,7 +979,8 @@ html.dn .chip.active{background:var(--acento-suave)}
 html.dn .dia-wrap{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:16px 20px;align-items:start}
 html.dn .dia-hola,html.dn .dia-top,html.dn .herr,html.dn .dia-kpi{grid-column:1/-1}
 html.dn .herr{display:none !important}
-@media (max-width:1500px){ html.dn .dia-wrap{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)} html.dn .dia-ca{grid-row:span 2} }
+/* Portátil y tablet: Tu equipo y Seguimiento, uno debajo del otro en la columna derecha (sin huecos por la altura de Ahora) */
+@media (max-width:1500px){ html.dn .dia-wrap{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)} html.dn .dia-der{display:flex;flex-direction:column;gap:16px;min-width:0} }
 html.dn .dia-hola{margin:0 0 -12px;font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--marca)}
 html.dn .dia-top h1{font-size:30px;letter-spacing:-.5px}
 html.dn .herr{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}   /* auto-fit: los botones se reparten todo el ancho */
@@ -1045,7 +1046,7 @@ html.dn .ah-it{box-shadow:var(--dn-sombra)}
 .ah-m{font-size:12px;color:var(--ink-dim);margin-top:2px}
 .ah-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ah-mas{justify-self:start;align-self:flex-start}
-.ah-g{font-size:12px;font-weight:600;color:var(--ink-dim);margin:2px}
+.ah-g{margin:2px;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--ink-faint)}   /* igual que .dia-tit */
 /* Mi día › Tu equipo y piloto */
 .eq-card{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;font:inherit;color:var(--ink)}
 html.dn .eq-card{border-radius:14px;box-shadow:var(--dn-sombra)}

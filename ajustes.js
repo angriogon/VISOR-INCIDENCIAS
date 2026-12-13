@@ -3,16 +3,17 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.62.1';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.62.2';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.62.2', f: '2026-12-13', l: ['Mi día en portátil y tablet: Tu equipo y Seguimiento van uno debajo del otro en la columna derecha, sin hueco entre ellos.', 'Mismo tipo de letra en todos los títulos de Mi día (Ahora, Por asignar, Riesgos, Pendiente por tipo…).'] },
   { v: '1.62.1', f: '2026-12-13', l: ['Cerradas · últimos 15 días: la hora es la del cierre real, sacada del hilo de ATGO. Antes, si Despacho llevaba horas sin abrirse (p. ej. en la tablet), todas salían con la hora a la que las vio; mientras llega el hilo, esa hora sale en gris y cursiva.'] },
   { v: '1.62.0', f: '2026-12-13', l: ['Sin asignar: la bolsa de Sevilla también trae tickets de Córdoba o Badajoz; ahora manda la provincia y se proponen JCGM o MLOR (antes solo técnicos de Sevilla).', 'Sede genérica (la del cliente, como Carrefour en San Sebastián de los Reyes): Despacho lee el hilo y usa el sitio real (código de centro o pueblo que se nombra) para la zona, la cercanía y la misma sede. Se ve como «📍 PUEBLO (según el hilo)».', 'Extremadura: DSG, ACAB, CLH y JGAM salen como apoyo al asignar, detrás de MLOR.'] },
   { v: '1.61.0', f: '2026-12-05', l: ['Replanificar: cuando un técnico no sale (o solo media jornada), el botón «Replanificar» de su tarjeta en Incidencias, en el aviso de no disponibles o en Tu equipo (Mi día) abre sus visitas de hoy o del siguiente laborable con una propuesta de a quién pasar cada una (zona, carga, misma sede, material y lo que ya lleva cada uno en ese reparto). Se mantiene la fecha y la hora de la cita; solo cambia el técnico.', 'Puedes cambiar el técnico de cada visita o quitarla. Con «Marcar como no disponible / ausente por la mañana o por la tarde» se anota también en ⚙ › Técnicos, y quedan marcadas solo las visitas de esa franja. Se guarda con la confirmación y la comprobación de siempre.'] },
   { v: '1.60.0', f: '2026-12-04', l: ['Almacén rediseñado, más compacto: tabla densa con la cabecera fija y el tipo de cada artículo (equipo, recambio, cable). Sin nada elegido, un resumen con lo que pide atención.', 'En cada técnico: sus incidencias con modelo (si lleva el material o le falta) y las sin asignar de su zona que podría atender con lo que lleva; y los cambios desde la lectura del día anterior (lo que ha salido y entrado).', 'Vistas nuevas arriba: Sin asignar (cada incidencia sin asignar con su modelo y quién tiene el material más cerca; las que no tienen, arriba) y Sin cobertura (modelos de incidencias de los que nadie de tu perfil tiene equipo ni recambios: lo que habría que pedir).', 'Filtros en la tabla y en la búsqueda: por tipo, por marca o modelo (chips con lo que lleva) y «Lo que piden las incidencias».'] },
-  { v: '1.59.0', f: '2026-12-04', l: ['El cruce del material con la incidencia ya lee también los comentarios del hilo, no solo el motivo de apertura: si alguien escribe «Balizadora Zebra, modelo ZD620» o «Plotter: HP Designjet T230», sale su material. También en Despacho móvil 1.10.0.', 'Nueva categoría Amaya (AMAYA…: TPV Posiflex, impresora, lector y periféricos Approx), solo para DSP1 como Vuela y VEIASA.', 'Fuera de Almacén los técnicos que no son de ningún DSP (ASSDA y otros sin perfil) y Enlaza Operaciones Sevilla.', 'La lista de Almacén va por provincia, más visible: primero sus almacenes de operaciones y debajo, con sangría, sus técnicos.', 'Sin asignar más limpio: el cliente sale en corto y destacado (CARREFOUR, TRANSGOURMET, EMO, SEPHORA…) y la población no se repite con la provincia. Si aparece un cliente con nombre largo, un aviso arriba te pide ponerle uno; también puedes cambiarlo pulsando el nombre.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
+  'El cruce de material lee también los comentarios del hilo',
   'Despacho móvil sin reinstalar la app: mejoras en Sin asignar',
   'Almacén por categorías (herramientas, Onsite Carrefour, balanzas, Vuela, VEIASA…) y tabla ordenable',
   'Mi día con novedades, avisos de Windows y buscador Ctrl+K',
@@ -72,7 +73,7 @@ const ANTERIORES = [
   'Libres ahora en Mi día y etiqueta LIBRE en Incidencias',
   'Sección Almacén: stock en positivo por técnico y operaciones, solo consulta'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.58.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.59.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
