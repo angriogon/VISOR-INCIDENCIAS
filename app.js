@@ -631,21 +631,24 @@ function tecRow(op, items, ruta, esDisp){
   const hoyT = parseEs(todayStr()).getTime();
   const rp = !esDisp && puedePlanificar() && replanDias(op).length > 0;
   const resto = items.filter(r => !enRuta.has(tkey(r))).sort((a, b) => ordenEstado(a.estado) - ordenEstado(b.estado) || ordenVisita(a, b, hoyT));
-  return `<div class="tg${isCol(op) ? ' collapsed' : ''}" data-op="${esc(op)}">
+  const cadu = items.filter(r => cuentaCaducidad(r) && (c => c && cadNivel(c) === 'venc')(caducidad(r))).length;
+  const mat = items.filter(r => esMaterial(r.estado)).length;
+  const ct = (n, t, cls) => `<span class="ct${cls ? ' ' + cls : ''}"><b>${n}</b> ${t}</span>`;
+  const acts = [rp ? `<button class="btn sm" onclick="abrirReplanificar('${jsq(op)}')" title="Si no sale (o solo media jornada): reparte sus visitas de ese día entre los demás, con la misma cita">Replanificar</button>` : '',
+    !esDisp && ruta.some(x => esPresencial(x.r) && !x.salio) ? `<button class="btn sm" onclick="abrirRuta('${jsq(op)}', todayStr())" title="GLS 9:00-10:00, citas con hora en su orden, sin hora a mediodía">Ruta de hoy en Maps</button>` : '',
+    items.length && puedePlanificar() ? incSelBotonesHtml(op, items) : ''].join('');
+  return `<div class="tg${isCol(op) ? ' collapsed' : ''}" data-op="${esc(op)}" style="--c:${colorTec(op)}">
     <div class="tg-h" onclick="toggleGroup('${jsq(op)}')">
-      <div class="av" style="--c:${colorTec(op)}">${esc(op)}</div>
-      <div class="tg-n"><b>${esc(op)}${noDisponible(op) ? ` <span class="baja-tag" title="${esc(ausenciaTexto(op))} (Ajustes › Técnicos): reasigna sus incidencias">${enBaja(op) ? 'BAJA' : 'VACACIONES'}</span>` : !esDisp && libresInc.has(op) ? ' <span class="libre-tag" title="Sin visitas pendientes hoy">LIBRE</span>' : ''}</b><span>${esc(nombreTecnico(ref) || zonaDe(op))}</span></div>
-      <div class="tg-m">
-        ${esDisp ? '<span class="tg-none">Pendientes de asignar</span>'
-          : tot ? `<div class="pbar"><i class="d" style="width:${pc(d)}%"></i><i class="t" style="width:${pc(t)}%"></i><i class="c" style="width:${pc(c)}%"></i></div>`
-          : '<span class="tg-none">Sin visitas hoy</span>'}
-        <div class="tg-ch" title="${esc([plural(items.length, 'abierta'), esc1 && plural(esc1, 'escalado'), sinF && sinF + ' sin fecha', late && late + ' con retraso'].filter(Boolean).join(' · '))}">${late ? `<span class="ch2 late">${late} retraso${late === 1 ? '' : 's'}</span>` : ''}${esc1 ? `<span class="ch2 w">${esc1} escal.</span>` : ''}<span class="ch2">${plural(items.length, 'abierta')}</span>${sinF ? `<span class="ch2">${sinF} sin fecha</span>` : ''}</div>
-      </div>
-      <div class="tg-c">${esDisp ? `<b>${items.length}</b><small>tuyas</small>` : tot ? `<b>${d}/${tot}</b><small>hoy</small>` : '<b style="color:var(--ink-faint)">—</b><small>hoy</small>'}</div>
+      <span class="tg-dot" aria-hidden="true"></span>
+      <div class="tg-n"><b>${esc(op)}</b><span>${esc(nombreTecnico(ref) || zonaDe(op))}</span>${noDisponible(op) ? `<span class="baja-tag" title="${esc(ausenciaTexto(op))} (Ajustes › Técnicos): reasigna sus incidencias">${enBaja(op) ? 'BAJA' : 'VACACIONES'}</span>` : !esDisp && libresInc.has(op) ? '<span class="libre-tag" title="Sin visitas pendientes hoy">● Libre</span>' : ''}</div>
+      <div class="tg-m">${esDisp ? '<span class="tg-none">Pendientes de asignar</span>'
+          : tot ? `<div class="pbar" title="${d} de ${plural(tot, 'visita')} hechas hoy"><i class="d" style="width:${pc(d)}%"></i><i class="t" style="width:${pc(t)}%"></i><i class="c" style="width:${pc(c)}%"></i></div>`
+          : '<span class="tg-none">Sin visitas hoy</span>'}</div>
+      <div class="tg-ch">${esDisp ? ct(items.length, 'tuyas') : (tot ? ct(d + '/' + tot, 'hoy', 'ok') : '') + ct(items.length, items.length === 1 ? 'abierta' : 'abiertas')}${late ? ct(late, late === 1 ? 'retraso' : 'retrasos', 'mal') : ''}${cadu ? ct(cadu, cadu === 1 ? 'caducada' : 'caducadas', 'mal') : ''}${esc1 ? ct(esc1, 'escal.', 'w') : ''}${sinF ? ct(sinF, 'sin fecha') : ''}${mat ? ct(mat, 'material', 'w') : ''}</div>
+      ${acts ? `<div class="tg-acts" onclick="event.stopPropagation()">${acts}</div>` : ''}
       <span class="chev">▾</span>
     </div>
     <div class="tg-b">
-      ${(!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio)) || (items.length && puedePlanificar()) ? `<div class="tg-acts">${rp ? `<button class="btn sm" onclick="abrirReplanificar('${jsq(op)}')" title="Si no sale (o solo media jornada): reparte sus visitas de ese día entre los demás, con la misma cita">Replanificar</button>` : ''}${!esDisp && ruta.some(x => esPresencial(x.r) && !x.salio) ? `<button class="btn sm" onclick="abrirRuta('${jsq(op)}', todayStr())" title="GLS 9:00-10:00, citas con hora en su orden, sin hora a mediodía">Ruta de hoy en Maps</button>` : ''}${items.length && puedePlanificar() ? incSelBotonesHtml(op, items) : ''}</div>` : ''}
       ${tot ? `<div class="tg-l">Hoy · ${esc(diaLargo(new Date()))}</div>` + sortByHora(ruta.map(x => Object.assign({}, x.r, { _x: x }))).map(r => visitaHoyHtml(r._x)).join('') : ''}
       ${resto.length ? `<div class="tg-l">${tot ? 'Resto de incidencias' : 'Incidencias'}</div>` + porEstadoHtml(resto) : ''}
       ${esDisp ? '' : cerradasHtml(op)}

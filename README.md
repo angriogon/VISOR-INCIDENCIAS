@@ -94,6 +94,7 @@ El botón de tabla, junto a la leyenda, cambia a una vista densa con una fila po
 
 **Nueva incidencia** crea un ticket en ATGO con los campos del alta rápida. Pide confirmación, comprueba el ticket creado y no se reintenta sola. Un ticket creado por error no se anula: se cierra en ATGO. Necesita la extensión 2.3 o posterior.
 Un bloque por técnico, agrupados por zona:
+- **Cabecera en una línea con el color del técnico** (franja arriba y punto): siglas, nombre, Libre/Baja, barra de hoy, contadores (hoy, abiertas, caducadas, escaladas, sin fecha, material) y los botones Replanificar, Ruta de hoy y Seleccionar. Igual en Despacho móvil.
 - **Barra de progreso de su ruta de hoy:** terminada, en trámite, en curso o pendiente, con retrasos.
 - Dentro, las incidencias van **agrupadas por estado**, cada línea con el color de su estado. En cada estado, de la visita más próxima a la más lejana; debajo, las que no tienen fecha y, al final, las de fechas pasadas. Justo detrás del Nº salen **VISITA** y **CADUCA**: naranja si quedan menos de 3 días; rojo si quedan menos de 24 h o ya caducó.
 - **Filtros:** por zona, DSP, estado, «caducan en 24 h o vencidas» y texto. Los filtros se pueden guardar.

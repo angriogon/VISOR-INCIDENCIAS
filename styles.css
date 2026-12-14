@@ -229,26 +229,25 @@ button.tarea:hover,.tarea .dsh:hover{background:var(--panel2)}
 #groupsPanel .zhead:first-child{margin-top:8px}
 .leg{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--ink-dim);white-space:nowrap;flex-shrink:0}
 .leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-.tg{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.tg{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c,var(--line));border-radius:var(--radius);overflow:hidden}
 .tg-h:hover{background:var(--panel2)}
-.av{width:34px;height:34px;border-radius:50%;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--ink-dim)}
-.tg-n{min-width:0;display:grid}
-.tg-m{min-width:0;display:grid;gap:5px}
+.tg-dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex-shrink:0}
+.tg-n{min-width:0;flex:0 1 360px;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.tg-m{flex:1 1 40px;min-width:40px}
+.tg-m .tg-none,.tg-acts .btn{white-space:nowrap}
+.tg-m .pbar{height:5px;border:0}
 .tg-none{font-size:12px;color:var(--ink-faint)}
-.tg-ch{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden}
-.tg:not(.collapsed) .tg-ch{flex-wrap:wrap}
-.ch2{white-space:nowrap;flex-shrink:0;font-size:11px;padding:0 7px;border-radius:999px;background:var(--panel2);color:var(--ink-dim)}
-.ch2.w{background:var(--warn-dim);color:var(--warn)}
-.ch2.late{background:var(--rojo-suave);color:var(--rojo)}
-.tg-c{text-align:right;display:grid}
-.tg-c b{font-size:16px}
-.tg-c small{font-size:11px;color:var(--ink-faint)}
+.tg-ch{display:flex;gap:10px;font-size:12px;color:var(--ink-dim);white-space:nowrap;flex-shrink:0}
+.ct b{color:var(--ink);font-weight:700}
+.ct.ok b{color:var(--done-tx)}
+.ct.mal b{color:var(--rojo)}
+.ct.w b{color:var(--warn)}
 .tg .chev{color:var(--ink-faint);font-size:11px;transition:transform .15s}
 .tg.collapsed .chev{transform:rotate(-90deg)}
 .tg-b{border-top:1px dashed var(--line);padding:4px 0 8px}
 .tg.collapsed .tg-b{display:none}
-.tg-l{font-size:11px;color:var(--ink-faint);padding:8px 12px 3px 58px;letter-spacing:.3px}
-.tg-b .line{padding-left:58px}
+.tg-l{font-size:11px;color:var(--ink-faint);padding:8px 12px 3px 38px;letter-spacing:.3px}
+.tg-b .line{padding-left:38px}
 .vh{display:grid;grid-template-columns:16px 82px auto minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 12px 5px 58px;font-size:12px;cursor:pointer}
 .vh:hover{background:var(--panel2)}
 .vh-i{font-weight:700;text-align:center}
@@ -264,8 +263,11 @@ button.tarea:hover,.tarea .dsh:hover{background:var(--panel2)}
 .vh-m{color:var(--ink-faint)}
 .vh-st{font-size:11px;white-space:nowrap}
 @media (max-width:640px){
-  .tg-h{grid-template-columns:34px minmax(0,1fr) 56px 12px}
-  .tg-m{grid-column:2/4;grid-row:2}
+  .tg-h{flex-wrap:wrap;row-gap:4px}
+  .tg-n{flex:1 1 auto}
+  .tg-m{order:5;flex-basis:100%}
+  .tg-ch{order:6;flex-wrap:wrap}
+  .tg-acts{order:7}
   .vh{grid-template-columns:16px 70px minmax(0,1fr);padding-left:14px}
   .vh-s,.vh-st{grid-column:2/-1}
   .tg-l,.tg-b .line{padding-left:14px}
@@ -278,7 +280,7 @@ button.tarea:hover,.tarea .dsh:hover{background:var(--panel2)}
 .dw-cad{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dw-cad input{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .dw-cadtx{font-size:12px;color:var(--ink-faint);font-style:italic}
-.tg-acts{display:flex;gap:6px;padding:8px 12px 0 58px}
+.tg-acts{display:flex;gap:4px}
 .sel-ck{margin:0 6px 0 0;vertical-align:middle;accent-color:var(--marca-fondo);cursor:pointer}
 .line.sel,.vh.sel{background:var(--acento-suave)}
 .sel-g{margin-left:auto;font:inherit;font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--marca);background:none;border:1px solid var(--line);border-radius:6px;padding:1px 8px;cursor:pointer}
@@ -288,7 +290,7 @@ button.tarea:hover,.tarea .dsh:hover{background:var(--panel2)}
 .inc-selbar label{display:flex;align-items:center;gap:6px;color:var(--ink-dim)}
 .inc-selbar select,.inc-selbar input{font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);max-width:220px}
 details.cerr{margin:6px 0 0}
-details.cerr summary{cursor:pointer;font-size:11px;color:var(--ink-faint);padding:6px 12px 3px 58px;letter-spacing:.3px}
+details.cerr summary{cursor:pointer;font-size:11px;color:var(--ink-faint);padding:6px 12px 3px 38px;letter-spacing:.3px}
 .sug{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .sug li.best{background:var(--teal-dim);box-shadow:inset 3px 0 0 var(--teal)}
 .sug li span{color:var(--ink-dim);font-size:12px}
@@ -603,7 +605,7 @@ body.densa main{padding-top:6px;gap:6px}
 body.densa .tab{font-size:12px;padding:4px 10px}
 body.densa .line{padding-top:1px;padding-bottom:1px;font-size:11px}
 body.densa .vh{padding-top:2px;padding-bottom:2px;font-size:11px}
-body.densa .tg-h{padding-top:3px;padding-bottom:3px}
+body.densa .tg-h{padding-top:2px;padding-bottom:2px}
 body.densa .sa-row{min-height:26px;padding-top:2px;padding-bottom:2px;gap:6px}
 body.densa .dsec{padding:8px}
 body.densa .chip{padding:3px 9px;font-size:11px}
@@ -614,7 +616,7 @@ body.amplia main{padding-top:18px;gap:14px}
 body.amplia .tab{font-size:15px;padding:9px 18px}
 body.amplia .line{padding-top:9px;padding-bottom:9px;font-size:13px}
 body.amplia .vh{padding-top:8px;padding-bottom:8px;font-size:13px}
-body.amplia .tg-h{padding-top:13px;padding-bottom:13px}
+body.amplia .tg-h{padding-top:10px;padding-bottom:10px}
 body.amplia .sa-row{min-height:46px;padding-top:7px;padding-bottom:7px}
 body.amplia .dsec{padding:16px;font-size:14px}
 body.amplia .chip{padding:6px 14px;font-size:13px}
@@ -677,13 +679,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .fch.cad-urg, .fch.cad-venc{border-color:var(--rojo-ficha);color:var(--rojo);background:color-mix(in srgb, var(--rojo-ficha) 10%, var(--panel))}
 .fch.cad-urg i, .fch.cad-venc i{background:var(--rojo-ficha)}
 /* Técnico: avatar de color y nombre más grande */
-.tg-h .av{width:42px;height:42px;font-size:12px;font-weight:800;letter-spacing:.3px;background:color-mix(in srgb, var(--c) 20%, var(--panel));color:color-mix(in srgb, var(--c) 70%, var(--ink));box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent)}
-.tg-h{display:grid;gap:12px;align-items:center;padding:9px 12px;cursor:pointer;user-select:none;grid-template-columns:42px minmax(0,190px) minmax(0,1fr) 56px 14px}
-.tg-n b{font-size:16px;font-weight:800;letter-spacing:.3px}
-.tg-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink);font-weight:500}
-body.densa .tg-h .av{width:32px;height:32px;font-size:11px}
+.tg-h{display:flex;gap:12px;align-items:center;padding:6px 12px;cursor:pointer;user-select:none;min-height:32px}
+.tg-n b{font-size:15px;font-weight:800;letter-spacing:.3px}
+.tg-n span{overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--ink-dim)}
+.tg-n .libre-tag,.tg-n .baja-tag{flex-shrink:0;overflow:visible}
+.tg-n .libre-tag{background:none;color:var(--done-tx);font-weight:600;letter-spacing:0;padding:0}
 body.densa .tg-n b{font-size:14px}
-body.densa .tg-n span{font-size:12px}
 /* Avisos flotantes por encima de la ficha y las ventanas */
 #toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:80;font-size:13px;padding:8px 16px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:min(640px, calc(100vw - 32px))}
 #toast.ok{background:#1d7a55;color:#fff}
@@ -992,11 +993,11 @@ html.dn .dia-ca,html.dn .dia-cb,html.dn .dia-eq{display:flex;flex-direction:colu
 html.dn .dia-tit{margin:0 2px}
 /* Incidencias: técnicos en tarjeta y cada línea sombreada con el color de su estado */
 html.dn #groupsPanel{gap:10px 12px}
-html.dn .tg-b{border-top:1px solid var(--line);padding:6px 10px 10px}
+html.dn .tg-b{border-top:1px solid var(--line);padding:4px 10px 8px 32px}
 html.dn .ln-grupo{border-top:0;padding:10px 6px 4px}
 html.dn .tg-b .line,html.dn .tg-b .vh{padding-left:12px}
-html.dn .tg-l,html.dn .tg-acts{padding-left:6px}
-html.dn .line.ln-color,html.dn .vh.ln-color{margin:3px 0;border-radius:10px;border-top:0;background:color-mix(in srgb, var(--c) 13%, var(--panel))}
+html.dn .tg-l,html.dn .tg-b details.cerr summary{padding-left:6px}
+html.dn .line.ln-color,html.dn .vh.ln-color{margin:3px 0;border-radius:6px;border-top:0;background:color-mix(in srgb, var(--c) 13%, var(--panel))}
 html.dn .line.ln-color[data-key]:hover,html.dn .vh.ln-color:hover{background:color-mix(in srgb, var(--c) 21%, var(--panel))}
 @media (max-width:900px){
   html.dn body{padding-left:0}
