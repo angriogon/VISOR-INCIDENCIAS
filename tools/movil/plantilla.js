@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.15.0';
+const MOVIL_VERSION = '1.16.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = /*@b atgo-sync.js const ESTADOS =*/;
@@ -616,7 +616,7 @@ select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px so
 .zh{margin:14px 2px 6px;font-size:13px}.zh b{text-transform:uppercase;letter-spacing:.3px}.zh span{color:var(--dim)}
 .tg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--e);border-radius:10px;padding:6px 10px;margin-bottom:6px;min-height:48px}.tgd{flex:none;width:12px;height:12px;border-radius:50%;background:var(--e)}
 
-.tn{flex:1;min-width:0;display:grid;gap:1px}.tnl{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap}.tnl b{font-size:15px;letter-spacing:.3px}.tnl span{overflow:hidden;text-overflow:ellipsis;color:var(--dim);font-size:12px}.tn small{display:flex;flex-wrap:wrap;gap:0 9px;color:var(--dim);font-size:12px}.ct b{color:var(--ink)}.ct.ok b{color:var(--ok)}.ct.mal b{color:var(--rojo)}.ct.w b{color:var(--aviso)}
+.tnl{flex:1;display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}.tnl b{font-size:15px;letter-spacing:.3px;flex:none}.tnl span{overflow:hidden;text-overflow:ellipsis;color:var(--dim);font-size:12px}.tge{flex:none;font-size:11px;font-weight:700;letter-spacing:.4px;padding:1px 8px;border-radius:999px}.tge.ruta{color:var(--marca);background:color-mix(in srgb,var(--marca) 14%,var(--panel))}.tge.libre{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--panel))}.tge.baja{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 14%,var(--panel))}
 .cv{color:var(--dim);flex:none}
 .sub{margin:8px 2px 6px;font-size:12px;font-weight:700;color:var(--dim)}
 .eg{display:flex;justify-content:space-between;align-items:center;margin:8px 2px 5px;padding-left:8px;border-left:3px solid var(--e);font-size:12px;font-weight:700}.eg small{color:var(--dim)}
@@ -779,15 +779,15 @@ function porTecnico(l) {
     const ops = z.ops.filter(op => por[op]); if (!ops.length) return '';
     const ruta = ops.flatMap(op => po[op] || []), h = z.dispatcher ? plural(ops.reduce((s, op) => s + por[op].length, 0), 'incidencia') + ' a tu nombre' : ruta.length ? ruta.filter(x => x.st === 'd').length + '/' + plural(ruta.length, 'visita') + ' hechas hoy' : 'sin visitas hoy';
     return `<div class="zh"><b>${esc(z.nombre)}</b> <span>${h}</span></div>` + ops.map(op => {
-      const it = por[op], ru = po[op] || [], ab = abiertosInc[op], hechas = ru.filter(x => x.st === 'd').length, late = ru.filter(x => x.late).length, sinF = it.filter(r => esPresencial(r) && !r.fVisita).length;
+      const it = por[op], ru = po[op] || [], ab = abiertosInc[op];
       const dehoy = it.filter(r => r.fVisita === hoy && esPresencial(r)).sort((a, b) => horaMin(a.desdeHora) - horaMin(b.desdeHora)), k = new Set(dehoy.map(r => r.key)), resto = it.filter(r => !k.has(r.key)).sort((a, b) => ordenEstado(a.estado) - ordenEstado(b.estado) || ordenVisita(a, b, hoyT));
       let cuerpo = '';
       if (ab) {
         if (dehoy.length) cuerpo += `<div class="hoyb"><div class="hoyh"><b>Enrutado hoy</b><span>${esc(diaCorto(new Date()))} · ${plural(dehoy.length, 'visita')}</span></div>` + dehoy.map(r => tarjeta(r, (ru.find(x => x.r.key === r.key) || {}).late ? 'Con retraso' : '')).join('') + '</div>';
         if (resto.length) { if (dehoy.length) cuerpo += '<div class="sub">Resto de incidencias</div>'; let ant = null; resto.forEach(r => { const e = norm(r.estado); if (e !== ant) { ant = e; cuerpo += `<div class="eg" style="--e:${estadoColor(r.estado)}"><span>${esc(r.estado || '—')}</span><small>${resto.filter(x => norm(x.estado) === e).length}</small></div>`; } cuerpo += tarjeta(r); }); }
       }
-      const mat = it.filter(r => norm(r.estado) === norm('PTE. MOVER MATERIAL')).length, ct = (n, t, c) => `<span class="ct${c ? ' ' + c : ''}"><b>${n}</b> ${t}</span>`;
-      return `<button class="tg" data-a="tecinc" data-v="${esc(op)}" aria-expanded="${!!ab}" style="--e:${colorFor(cleanInitials(op))}"><span class="tgd" aria-hidden="true"></span><span class="tn"><span class="tnl"><b>${esc(op)}</b><span>${esc((it[0].desOperario || op).split(',').reverse().join(' ').trim())}</span></span><small>${ru.length ? ct(hechas + '/' + ru.length, 'hoy', 'ok') : '<span>Sin visitas hoy</span>'}${ct(it.length, it.length === 1 ? 'abierta' : 'abiertas')}${late ? ct(late, late === 1 ? 'retraso' : 'retrasos', 'mal') : ''}${sinF ? ct(sinF, 'sin fecha') : ''}${mat ? ct(mat, 'material', 'w') : ''}</small></span><span class="cv">${ab ? '▴' : '▾'}</span></button>${cuerpo}`;
+      const est = noDisp(op) ? '<span class="tge baja">NO DISPONIBLE</span>' : z.dispatcher ? '' : ru.some(x => x.st !== 'd') ? '<span class="tge ruta">EN RUTA</span>' : '<span class="tge libre">LIBRE</span>';
+      return `<button class="tg" data-a="tecinc" data-v="${esc(op)}" aria-expanded="${!!ab}" style="--e:${colorFor(cleanInitials(op))}"><span class="tgd" aria-hidden="true"></span><span class="tnl"><b>${esc(op)}</b><span>${esc((it[0].desOperario || op).split(',').reverse().join(' ').trim())}</span></span>${est}<span class="cv">${ab ? '▴' : '▾'}</span></button>${cuerpo}`;
     }).join('');
   }).join('');
 }
