@@ -3,16 +3,17 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.63.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.63.1';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.63.1', f: '2026-12-15', l: ['Incidencias: en tarjetas estrechas (varias columnas en pantallas grandes) la cabecera del técnico ya no se superpone. Arriba, siglas, nombre y estado; debajo, la barra de hoy, los contadores y los botones.'] },
   { v: '1.63.0', f: '2026-12-14', l: ['Incidencias: cada técnico se distingue mejor y ocupa menos. Una franja arriba y un punto con su color; en una sola línea, siglas, nombre, estado, barra de hoy, contadores (hoy, abiertas, caducadas, escaladas, sin fecha, material) y los botones Replanificar y Seleccionar.', 'Cada ticket sigue con el color de su estado, con las filas algo más compactas. Despacho móvil 1.15.0: la misma cabecera en la lista de técnicos.'] },
   { v: '1.62.2', f: '2026-12-13', l: ['Mi día en portátil y tablet: Tu equipo y Seguimiento van uno debajo del otro en la columna derecha, sin hueco entre ellos.', 'Mismo tipo de letra en todos los títulos de Mi día (Ahora, Por asignar, Riesgos, Pendiente por tipo…).'] },
   { v: '1.62.1', f: '2026-12-13', l: ['Cerradas · últimos 15 días: la hora es la del cierre real, sacada del hilo de ATGO. Antes, si Despacho llevaba horas sin abrirse (p. ej. en la tablet), todas salían con la hora a la que las vio; mientras llega el hilo, esa hora sale en gris y cursiva.'] },
   { v: '1.62.0', f: '2026-12-13', l: ['Sin asignar: la bolsa de Sevilla también trae tickets de Córdoba o Badajoz; ahora manda la provincia y se proponen JCGM o MLOR (antes solo técnicos de Sevilla).', 'Sede genérica (la del cliente, como Carrefour en San Sebastián de los Reyes): Despacho lee el hilo y usa el sitio real (código de centro o pueblo que se nombra) para la zona, la cercanía y la misma sede. Se ve como «📍 PUEBLO (según el hilo)».', 'Extremadura: DSG, ACAB, CLH y JGAM salen como apoyo al asignar, detrás de MLOR.'] },
-  { v: '1.61.0', f: '2026-12-05', l: ['Replanificar: cuando un técnico no sale (o solo media jornada), el botón «Replanificar» de su tarjeta en Incidencias, en el aviso de no disponibles o en Tu equipo (Mi día) abre sus visitas de hoy o del siguiente laborable con una propuesta de a quién pasar cada una (zona, carga, misma sede, material y lo que ya lleva cada uno en ese reparto). Se mantiene la fecha y la hora de la cita; solo cambia el técnico.', 'Puedes cambiar el técnico de cada visita o quitarla. Con «Marcar como no disponible / ausente por la mañana o por la tarde» se anota también en ⚙ › Técnicos, y quedan marcadas solo las visitas de esa franja. Se guarda con la confirmación y la comprobación de siempre.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
+  'Replanificar: reparte entre los demás las visitas de un técnico que no sale, con la misma cita',
   'Almacén más compacto: tabla densa con el tipo de cada artículo y resumen de lo que falta',
   'El cruce de material lee también los comentarios del hilo',
   'Despacho móvil sin reinstalar la app: mejoras en Sin asignar',
@@ -74,7 +75,7 @@ const ANTERIORES = [
   'Libres ahora en Mi día y etiqueta LIBRE en Incidencias',
   'Sección Almacén: stock en positivo por técnico y operaciones, solo consulta'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.60.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.61.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
