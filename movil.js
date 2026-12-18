@@ -11,7 +11,7 @@
   if (prev && viva) { viva.style.display = ''; return; }
   if (prev) { try { if (typeof prev.salir === 'function') prev.salir(); } catch (e) { /* versión anterior: se sustituye igualmente */ } delete window.__despachoMovil; }
 }
-const MOVIL_VERSION = '1.16.0';
+const MOVIL_VERSION = '1.17.0';
 const EN_APP = /DespachoApp\//.test(navigator.userAgent);   // dentro de la app Android «Despacho»
 const CLAVE = 'despachoMovil_v1', PARALELO = 6, TIEMPO_MS = 40000, CADUCA_MS = 7 * 86400000, REFRESCO_MS = 10 * 60000, AL_VOLVER_MS = 2 * 60000;
 const ESTADOS_ATGO = [10, 20, 30, 40, 80, 100, 110];
@@ -384,7 +384,7 @@ const hoyEs = () => { const x = new Date(); return String(x.getDate()).padStart(
 const hora = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Iconos: todos del mismo dibujo (trazo 2, 24×24) y del mismo tamaño
-const IC = { buscar: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', recargar: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/>', mas: '<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>', cerrar: '<path d="M6 6l12 12M18 6 6 18"/>', volver: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', borrar: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
+const IC = { tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>', caja: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>', buscar: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', recargar: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/>', mas: '<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>', cerrar: '<path d="M6 6l12 12M18 6 6 18"/>', volver: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', borrar: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
 const ic = (n, t) => `<svg viewBox="0 0 24 24" width="${t || 22}" height="${t || 22}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const plural = (n, s) => n + ' ' + s + (n === 1 ? '' : 's');
 const estadoColor = e => ESTADO_COLOR[norm(e)] || (/cerrad|operativo/.test(norm(e)) ? '#5f8f6a' : '#7d8790');
@@ -421,7 +421,11 @@ function zonasDe(p) {
   return (zonasMemo[p] = sin.length ? [...base, { nombre: p === 'COORD' ? 'SIN ZONA' : p, ops: sin, extra: true }] : base);
 }
 const opsDe = p => [...new Set(zonasDe(p).flatMap(z => z.ops))];
-const noDisp = op => !!EQ && Array.isArray(EQ.fuera) && EQ.fuera.includes(op);   // de baja o de vacaciones hoy: no se propone
+const noDisp = op => !!EQ && Array.isArray(EQ.fuera) && EQ.fuera.includes(op);
+// Teléfono del técnico y frases rápidas: los de la PWA, que llegan con los técnicos (GET /equipos)
+const telDe = op => { const t = EQ && EQ.tel && EQ.tel[op]; return typeof t === 'string' && /^\+?\d{6,15}$/.test(t) ? t : ''; };
+const FRASES_DEF = ['Material enviado a GLS. Recógelo antes de ir.', 'Contacta con el encargado antes de acudir.', 'Visita confirmada con el cliente para el {fecha}.', 'Por favor, finaliza el ticket en ATGO al terminar.', 'Cliente ilocalizable: reintenta mañana y deja comentario.'];
+const frasesM = () => EQ && Array.isArray(EQ.frases) && EQ.frases.length ? EQ.frases.filter(f => typeof f === 'string') : FRASES_DEF;   // de baja o de vacaciones hoy: no se propone
 function perfilInicial() {
   const c = cleanInitials(localStorage.getItem('codigoOperario') || ''), z = ZONAS_BASE.find(x => x.ops.includes(c));
   if (EQ) { const p = PERFILES.find(x => x !== 'COORD' && (EQ.tecs[x] || []).includes(c)); if (p) return p; }
@@ -438,7 +442,7 @@ async function cargarEquipos(forzar) {
     if (r.status === 401) throw new Error('clave incorrecta');
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'el servidor respondió ' + r.status);
     const q = await r.json(); if (!eqValido(q)) throw new Error('respuesta no válida');
-    const huella = x => JSON.stringify(x ? [x.tecs, x.mov, x.fuera] : null), cambia = huella(q) !== huella(EQ);
+    const huella = x => JSON.stringify(x ? [x.tecs, x.mov, x.fuera, x.tel, x.frases] : null), cambia = huella(q) !== huella(EQ);
     q.recibido = Date.now();
     try { localStorage.setItem(CLAVE_EQ, JSON.stringify(q)); } catch (e) { /* sin sitio: se usa en esta sesión */ }
     if (cambia) aplicarEquipos(q); else EQ.recibido = q.recibido;
@@ -478,6 +482,49 @@ async function guardarFicha(url) {
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error('sesion'), { sesion: true });
     if (!r.ok) throw new Error('ATGO respondió ' + r.status);
   } finally { clearTimeout(t); }
+}
+// Estado y comentario desde la ficha (como la PWA): solo tras confirmar, una vez, comprobados después y sin reintento.
+// Solo dos destinos: cambiar el estado de una incidencia (PUT) y añadir un comentario a su hilo (POST)
+const tkRuta = k => { if (!/^\d+\/[^/]+\/\d+$/.test(k || '')) throw new Error('ticket no válido'); return k.split('/').map(encodeURIComponent).join('/'); };
+const pad2 = n => String(n).padStart(2, '0');
+const ahoraAtgo = () => { const d = new Date(); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
+async function escribirAtgo(url, op) {
+  if (!/^\/api\/v1\/atgo\/(incidencias\/cambiar-estado\/\d+\/[^/?]+\/\d+\/\d+|hilo\/\d+\/[^/?]+\/\d+\?currentDateTime=[^&]+&geolocalizacion=null)$/.test(url)) throw new Error('destino no permitido');
+  const c = new AbortController(), t = setTimeout(() => c.abort(), TIEMPO_MS);
+  try {
+    const r = await fetch(url, { ...op, headers: { Authorization: 'Bearer ' + token(), ...(op.body ? { 'Content-Type': 'text/plain' } : {}) }, signal: c.signal });
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('sesion'), { sesion: true });
+    if (!r.ok) throw new Error('ATGO respondió ' + r.status);
+  } finally { clearTimeout(t); }
+}
+const ponerEstado = (k, est) => { if (!ESTADOS_ATGO.includes(est)) throw new Error('estado no válido'); return escribirAtgo('/api/v1/atgo/incidencias/cambiar-estado/' + tkRuta(k) + '/' + est, { method: 'PUT' }); };
+const comentarHilo = (k, txt) => { const t = String(txt || '').trim(); if (!t || t.length > 4000) throw new Error('comentario vacío o demasiado largo'); return escribirAtgo('/api/v1/atgo/hilo/' + tkRuta(k) + '?currentDateTime=' + encodeURIComponent(ahoraAtgo()) + '&geolocalizacion=null', { method: 'POST', body: t }); };
+let estadosM = null, escribiendo = false;
+async function cargarEstadosM() {
+  if (!estadosM) { const l = await leer('/estados'); estadosM = (Array.isArray(l) ? l : []).filter(x => x && ESTADOS_ATGO.includes(x.estado) && x.desEstado).map(x => ({ estado: x.estado, des: String(x.desEstado).trim() })); }
+  return estadosM;
+}
+const sinEsp = t => String(t || '').replace(/\s+/g, ' ').trim();
+// Primero el estado y, si quedó bien, el comentario. Cada uno se vuelve a leer de ATGO para comprobarlo
+async function estadoYComentario(k, est, txt) {
+  if (escribiendo) return { ok: false, error: 'Ya hay un cambio en curso.' };
+  escribiendo = true;
+  try {
+    if (est) {
+      await ponerEstado(k, est.estado);
+      const d = await leer('/incidencias/' + tkRuta(k));
+      if (norm(d && d.desEstado) !== norm(est.des)) return { ok: false, error: 'ATGO indica ahora el estado ' + ((d && d.desEstado) || 'desconocido') + '. Revísalo en ATGO.' + (txt ? ' El comentario no se ha enviado.' : '') };
+    }
+    if (txt) {
+      await comentarHilo(k, txt);
+      const items = await leerHilo(k);
+      if (!items.some(i => sinEsp(i.t) === sinEsp(txt))) return { ok: false, estadoOk: !!est, error: (est ? 'El estado ha cambiado, pero el comentario ' : 'ATGO aceptó el comentario, pero ') + 'no aparece en el hilo: revísalo en ATGO.' };
+    }
+    return { ok: true };
+  } catch (e) {
+    if (e.sesion) { sesionMala = true; pintarEstado(); }
+    return { ok: false, error: e.sesion ? 'La sesión de ATGO ha caducado: vuelve a entrar y repítelo.' : e.name === 'AbortError' ? 'ATGO no ha respondido: revisa en ATGO si se guardó antes de repetirlo.' : e.message || 'error' };
+  } finally { escribiendo = false; }
 }
 const TECNICOS = () => [...new Set([...ZONAS_BASE.flatMap(z => z.ops), ...(EQ ? Object.values(EQ.tecs).flat() : [])])];
 let asignando = false;
@@ -628,6 +675,36 @@ async function cargarAlmacen() {
   almLeyendo = false;
   pintar();
   if (perfil !== E.perfil) cargarAlmacen();   // cambió el perfil a media lectura
+}
+// ---- Pestaña Almacén (solo lectura): buscar un artículo o ver lo que lleva un técnico ----
+let almV = 'b', almQ = '', almSel = '';
+const almDot = a => `<span class="ad" style="--e:${a.tipo === 'tec' && a.ops[0] ? colorFor(cleanInitials(a.ops[0])) : 'var(--dim)'}"></span>`;
+const almNom = a => a.tipo === 'tec' ? a.ops.join('/') : almTitulo(a).replace(/^(Central |Local )?Operaciones /, 'Op. ');
+const ROL_LAB = { equipo: 'Equipos', pieza: 'Recambios', cable: 'Cables' };
+function almBuscarHtml(q) {
+  const toks = almNorm(q).split(/\s+/).filter(t => t.length >= 2), al = almAlnum(q);
+  if (!toks.length) return '<div class="vac">Escribe un modelo, una marca o un código.</div>';
+  const arts = {};
+  ALM.lineas.forEach(l => { if (ALM.alms[l.a].tipo === 'otro' || !(toks.every(t => l.k.includes(t)) || (al.length >= 4 && l.ka.includes(al)))) return; (arts[l.c] = arts[l.c] || { c: l.c, d: l.d, q: [] }).q.push({ a: ALM.alms[l.a], n: l.n }); });
+  const l = Object.values(arts).sort((x, y) => y.q.length - x.q.length || x.d.localeCompare(y.d));
+  if (!l.length) return '<div class="vac">Nadie de ' + esc(E.perfil) + ' lo tiene.</div>';
+  return `<div class="m" style="margin:0 2px 6px">${plural(l.length, 'artículo')}</div>` + l.slice(0, 40).map(x => `<section class="art"><div class="l1"><b>${esc(x.d)}</b><small>${esc(ROL_LAB[almRol(x.d)])}</small></div><div class="cod">${esc(x.c)}</div>
+    ${x.q.sort((a, b) => (a.a.tipo === 'tec' ? 0 : 1) - (b.a.tipo === 'tec' ? 0 : 1) || b.n - a.n).map(o => `<button class="aq" data-a="almtec" data-v="${esc(o.a.cod)}">${almDot(o.a)}<b>${esc(almNom(o.a))}</b><span class="zn">${esc(o.a.tipo === 'tec' ? zonaDe(o.a.ops[0]) : '')}</span><em>${o.n}</em><small>ud.</small></button>`).join('')}</section>`).join('') + (l.length > 40 ? `<div class="vac">Y ${l.length - 40} más: concreta la búsqueda.</div>` : '');
+}
+function vistaAlm() {
+  if (!ALM || AG.perfil !== E.perfil) return `<div class="vac">${almLeyendo ? 'Leyendo el almacén de ATGO…' : esc(almResumen()) + '<br>Se lee al cargar los datos.'}</div>`;
+  const seg = `<div class="seg" role="tablist"><button role="tab" data-a="almv" data-v="b" aria-selected="${almV === 'b'}">Buscar</button><button role="tab" data-a="almv" data-v="t" aria-selected="${almV === 't'}">Por técnico</button></div>`;
+  const pie = `<div class="m" style="margin:12px 2px">Stock de las ${hora(AG.at)}${almFresco() ? '' : ' (se está releyendo)'} · almacenes de ${esc(E.perfil)} · solo lectura</div>`;
+  if (almV === 'b') return seg + `<label class="bqa"><span class="sr">Buscar artículo</span>${ic('buscar', 18)}<input id="almq" type="search" value="${esc(almQ)}" placeholder="Modelo, marca o código" autocomplete="off" enterkeyhint="search"></label><div id="almr">${almBuscarHtml(almQ)}</div>` + pie;
+  const cuenta = {}; ALM.lineas.forEach(l => { cuenta[l.a] = (cuenta[l.a] || 0) + 1; });
+  const orden = Object.keys(cuenta).map(c => ALM.alms[c]).filter(a => a.tipo !== 'otro').sort((a, b) => (a.tipo === 'tec' ? 0 : 1) - (b.tipo === 'tec' ? 0 : 1) || almNom(a).localeCompare(almNom(b)));
+  if (!orden.length) return seg + '<div class="vac">Ningún almacén con stock.</div>' + pie;
+  const a = orden.find(x => x.cod === almSel) || orden[0];
+  const ls = ALM.lineas.filter(l => l.a === a.cod), por = {};
+  ls.forEach(l => { (por[almRol(l.d)] = por[almRol(l.d)] || []).push(l); });
+  return seg + `<div class="achips">${orden.map(x => `<button class="chip" data-a="almtec" data-v="${esc(x.cod)}" aria-pressed="${x === a}">${almDot(x)}${esc(almNom(x))}</button>`).join('')}</div>
+    <div class="ah"><b>${esc(almNom(a))}</b><span>${esc(a.tipo === 'tec' ? nombreTec((filas().find(r => cleanInitials(r.operario) === a.ops[0]) || {}).desOperario) || zonaDe(a.ops[0]) : '')}</span><small>${plural(ls.length, 'artículo')}</small></div>
+    ${['equipo', 'pieza', 'cable'].filter(k => por[k]).map(k => `<div class="sub">${ROL_LAB[k]} · ${por[k].length}</div><section class="art lst">${por[k].sort((x, y) => x.d.localeCompare(y.d)).map(l => `<div class="al"><span>${esc(l.d)}</span><em>${l.n}</em></div>`).join('')}</section>`).join('')}` + pie;
 }
 // Estado del almacén para el menú (sirve para saber si se ha leído)
 function almResumen() {
@@ -874,7 +951,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #bar{flex:none;height:3px;background:var(--marca);width:0;transition:width .3s}
 #av{flex:none;padding:10px 12px;background:var(--p2);font-size:14px;border-bottom:1px solid var(--line)}
 #v{flex:1;overflow:auto;padding:12px;overscroll-behavior:contain}
-nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
 nav button{height:56px;font-size:12px;line-height:1.15;padding:0 2px;color:var(--dim);position:relative}
 nav button.on{color:var(--marca);font-weight:700;box-shadow:inset 0 3px 0 var(--marca)}
 nav i{font-style:normal;font-size:11px;margin-left:3px}
@@ -942,7 +1019,18 @@ h2.hu{color:var(--rojo)}
 .asg.mk{width:44px;padding:0;font-size:22px;border-radius:50%}.cw.sel .asg.mk{background:var(--marca);color:var(--panel)}.cw.sel .c{border-color:var(--marca);box-shadow:0 0 0 2px var(--marca)}
 .selbar{position:sticky;top:-12px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;margin:0 -12px 8px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:600}
 .selbar span{flex:1;min-width:0}.selbar .prim{height:44px;padding:0 18px;border-radius:10px;background:var(--marca);color:var(--panel);font-weight:700}
-.acc .prim{grid-column:1/-1}
+.acc .prim{grid-column:1/-1}.acc .prim2{grid-column:1/-1;background:var(--marca);color:var(--panel);border-color:var(--marca);font-weight:700}.acc a svg{margin-right:6px}
+.hoja.est{display:flex;flex-direction:column}.hoja.est>*{flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}.chip[aria-pressed="true"]{border:2px solid var(--marca);color:var(--marca);background:color-mix(in srgb,var(--marca) 12%,var(--panel))}.chip.fr{border-style:dashed;border-radius:8px;font-weight:500;text-align:left;padding:6px 10px}
+.lb textarea{margin:0;font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:vertical}
+.cmb{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cmt{background:var(--bg);border-radius:10px;padding:8px 10px;white-space:pre-wrap;font-size:14px}.cmt small{display:block;font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--dim)}
+.tgw{display:flex;gap:6px;margin-bottom:6px}.tgw .tg{margin-bottom:0;flex:1;min-width:0}.tgt{flex:none;width:48px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ok)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--line);border-radius:10px;padding:3px;margin:2px 0 10px}.seg button{height:38px;border-radius:8px;font-weight:700;color:var(--dim)}.seg button[aria-selected="true"]{background:var(--panel);color:var(--ink)}
+.bqa{display:flex;align-items:center;gap:8px;height:46px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--dim);margin-bottom:10px}.bqa input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink);margin:0;padding:0}.sr{position:absolute;left:-9999px}
+.art{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}.art .l1{display:flex;gap:8px;align-items:baseline}.art .l1 b{flex:1;font-size:14px}.art .l1 small{font-size:11px;font-weight:700;color:var(--dim);letter-spacing:.4px}.art .cod{font:12px ui-monospace,monospace;color:var(--dim);margin-top:2px}
+.aq{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border-top:1px solid var(--line);text-align:left}.aq .zn{flex:1;font-size:12px;color:var(--dim)}.aq em,.al em{font-style:normal;font-weight:800;font-size:15px}.aq small{font-size:12px;color:var(--dim)}.ad{flex:none;width:10px;height:10px;border-radius:50%;background:var(--e)}
+.achips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}.achips .chip{flex:none}.ah{display:flex;align-items:baseline;gap:8px;margin:2px 2px 0}.ah b{font-size:16px}.ah span{flex:1;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ah small{font-size:12px;color:var(--dim)}
+.art.lst{padding:0 12px}.al{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:14px}.al:first-child{border-top:0}.al span{flex:1}
 .hoja .prim{background:var(--marca);color:var(--panel);border-color:var(--marca);font-weight:700}
 .hoja{max-height:92%;overflow:auto}.lista{display:grid;gap:6px}
 .lb{display:grid;gap:3px;font-size:13px;color:var(--dim)}.lb input{margin:0;color:var(--ink)}
@@ -967,7 +1055,7 @@ button:disabled{opacity:.5}
 </style>
 <div id="r"><header><h1 id="ti"></h1><div id="est" role="status"></div><button class="ib" data-a="cargar" aria-label="Actualizar">${ic('recargar')}</button><button class="ib" data-a="buscar" aria-label="Buscar">${ic('buscar')}</button><button class="ib" data-a="menu" aria-label="Ajustes">${ic('mas')}</button></header>
 <div id="bar"></div><div id="av" hidden></div><main id="v"></main>
-<nav aria-label="Secciones"><button data-a="tab" data-v="hoy">Hoy</button><button data-a="tab" data-v="sin">Sin asignar<i id="nSin"></i><b class="bd" id="bSin" hidden></b></button><button data-a="tab" data-v="inc">Incidencias</button><button data-a="tab" data-v="act">Actividad<b class="bd" id="bAct" hidden></b></button></nav>
+<nav aria-label="Secciones"><button data-a="tab" data-v="hoy">Hoy</button><button data-a="tab" data-v="sin">Sin asignar<i id="nSin"></i><b class="bd" id="bSin" hidden></b></button><button data-a="tab" data-v="inc">Incidencias</button><button data-a="tab" data-v="alm">Almacén</button><button data-a="tab" data-v="act">Actividad<b class="bd" id="bAct" hidden></b></button></nav>
 <div id="fi" hidden></div><div id="me" hidden></div></div>`;
 const $ = id => raiz.getElementById(id);
 const TITULOS = { hoy: 'Hoy', sin: 'Sin asignar', inc: 'Incidencias', act: 'Actividad' };
@@ -975,7 +1063,13 @@ const TITULOS = { hoy: 'Hoy', sin: 'Sin asignar', inc: 'Incidencias', act: 'Acti
 function tarjeta(r, extra, nueva) {
   const c = cad(r), nv = c ? cadNivel(c) : '';
   return `<button class="c" data-a="ficha" data-k="${esc(r.key)}" style="--e:${estadoColor(r.estado)}"><span class="l1">${nueva ? '<span class="nv">Nueva</span>' : ''}<span class="n">${esc(String(r.num).slice(-6))}</span>${r.fVisita === hoyEs() && esPresencial(r) ? `<span class="hoyp">Hoy${r.desdeHora ? ' ' + esc(String(r.desdeHora).slice(0, 5)) : ''}</span>` : ''}<span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado)}</span>${c ? `<span class="cad ${nv}">${nv === 'venc' ? 'Caducó' : 'Caduca'} ${esc(cadTexto(c))}</span>` : ''}</span>
-    <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div>${/^XXX/i.test(r.operario) ? etiquetaSede(r) + etiquetaMat(r) : ''}</button>`;
+    <div class="s">${esc(r.descSede || r.domicilio || '—')}</div><div class="m">${esc(r.descCliente || '')}</div><div class="m">${esc([extra, /^XXX/i.test(r.operario) ? '' : r.operario, r.fVisita ? r.fVisita + (r.desdeHora ? ' ' + r.desdeHora : '') : 'Sin fecha'].filter(Boolean).join(' · '))}</div>${/^XXX/i.test(r.operario) ? etiquetaSede(r) + etiquetaMat(r) : avisoSinMat(r)}</button>`;
+}
+// Aviso en las tarjetas de técnicos: el material que pide el ticket no lo tiene nadie del perfil
+function avisoSinMat(r) {
+  if (esCerrado(r.estado) || esCierre(r.estado)) return '';
+  const m = matM(r), kit = m && m.kits[0];
+  return kit && m.sinMaterial ? `<div class="mat sin">${ic('caja', 14)} Sin material: ${esc(kit.modelo)}</div>` : '';
 }
 const porCad = (a, b) => { const x = cad(a), y = cad(b); return (x ? x.ts : 9e15) - (y ? y.ts : 9e15); };
 function resumenHoy() {
@@ -1074,7 +1168,9 @@ function porTecnico(l) {
         if (resto.length) { if (dehoy.length) cuerpo += '<div class="sub">Resto de incidencias</div>'; let ant = null; resto.forEach(r => { const e = norm(r.estado); if (e !== ant) { ant = e; cuerpo += `<div class="eg" style="--e:${estadoColor(r.estado)}"><span>${esc(r.estado || '—')}</span><small>${resto.filter(x => norm(x.estado) === e).length}</small></div>`; } cuerpo += tarjeta(r); }); }
       }
       const est = noDisp(op) ? '<span class="tge baja">NO DISPONIBLE</span>' : z.dispatcher ? '' : ru.some(x => x.st !== 'd') ? '<span class="tge ruta">EN RUTA</span>' : '<span class="tge libre">LIBRE</span>';
-      return `<button class="tg" data-a="tecinc" data-v="${esc(op)}" aria-expanded="${!!ab}" style="--e:${colorFor(cleanInitials(op))}"><span class="tgd" aria-hidden="true"></span><span class="tnl"><b>${esc(op)}</b><span>${esc((it[0].desOperario || op).split(',').reverse().join(' ').trim())}</span></span>${est}<span class="cv">${ab ? '▴' : '▾'}</span></button>${cuerpo}`;
+      const cab = `<button class="tg" data-a="tecinc" data-v="${esc(op)}" aria-expanded="${!!ab}" style="--e:${colorFor(cleanInitials(op))}"><span class="tgd" aria-hidden="true"></span><span class="tnl"><b>${esc(op)}</b><span>${esc((it[0].desOperario || op).split(',').reverse().join(' ').trim())}</span></span>${est}<span class="cv">${ab ? '▴' : '▾'}</span></button>`;
+      const t = telDe(op);
+      return (t ? `<div class="tgw">${cab}<a class="tgt" href="tel:${esc(t)}" aria-label="Llamar a ${esc(op)}">${ic('tel', 20)}</a></div>` : cab) + cuerpo;
     }).join('');
   }).join('');
 }
@@ -1099,7 +1195,7 @@ function pintarEstado() {
 function pintar() {
   pintarEstado();
   const v = $('v'), y = v.scrollTop;
-  v.innerHTML = tab === 'hoy' ? vistaHoy() : tab === 'sin' ? vistaSin() : tab === 'act' ? vistaAct() : vistaInc(); v.scrollTop = y;
+  v.innerHTML = tab === 'hoy' ? vistaHoy() : tab === 'sin' ? vistaSin() : tab === 'act' ? vistaAct() : tab === 'alm' ? vistaAlm() : vistaInc(); v.scrollTop = y;
 }
 function pintarPronto() { pintarEstado(); clearTimeout(pintaT); pintaT = setTimeout(pintar, 600); }
 
@@ -1115,7 +1211,7 @@ async function abrirFicha(k, sinHistorial) {
   f.innerHTML = `<header><button class="ib" data-a="cerrarf" aria-label="Volver">‹</button><h1 style="font-family:monospace;font-size:16px">${esc(r.num)}</h1><div id="est2"></div></header><div class="cb">
     <span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado)}</span>
     <div class="s" style="font-size:17px;margin:8px 0 2px">${esc(r.descSede || '—')}</div><div class="m">${esc(r.descCliente || '')}</div>
-    <div class="acc">${!esCerrado(r.estado) && todas().some(x => x.key === k) ? `<button type="button" class="prim" data-a="asignar" data-k="${esc(k)}">${/^XXX/i.test(r.operario) ? 'Asignar técnico' : 'Reasignar o cambiar visita'}</button>` : ''}${tel.length >= 6 ? `<a href="tel:${esc(tel)}">Llamar a la tienda</a>` : ''}${r.domicilio ? `<a href="${esc(mapa)}" target="_blank" rel="noopener">Ver en Maps</a>` : ''}${mail ? `<a href="mailto:${esc(mail)}">Correo</a>` : ''}<a href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>${EN_APP ? `<button type="button" data-a="atgo" data-k="${esc(k)}">Abrir en ATGO</button>` : `<a href="${esc(r.url)}" target="_blank" rel="noopener">Abrir en ATGO</a>`}</div>
+    <div class="acc">${!esCerrado(r.estado) && todas().some(x => x.key === k) ? `<button type="button" class="prim" data-a="asignar" data-k="${esc(k)}">${/^XXX/i.test(r.operario) ? 'Asignar técnico' : 'Reasignar o cambiar visita'}</button>` : ''}${!esCerrado(r.estado) && !esCierre(r.estado) && todas().some(x => x.key === k) ? `<button type="button" class="prim2" data-a="estcom" data-k="${esc(k)}">Estado / comentar</button>` : ''}${telDe(cleanInitials(r.operario)) ? `<a href="tel:${esc(telDe(cleanInitials(r.operario)))}">${ic('tel', 18)} Llamar a ${esc(cleanInitials(r.operario))}</a>` : ''}${tel.length >= 6 ? `<a href="tel:${esc(tel)}">Llamar a la tienda</a>` : ''}${r.domicilio ? `<a href="${esc(mapa)}" target="_blank" rel="noopener">Ver en Maps</a>` : ''}${mail ? `<a href="mailto:${esc(mail)}">Correo</a>` : ''}<a href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>${EN_APP ? `<button type="button" data-a="atgo" data-k="${esc(k)}">Abrir en ATGO</button>` : `<a href="${esc(r.url)}" target="_blank" rel="noopener">Abrir en ATGO</a>`}</div>
     <dl>${datos.map(([t, v]) => fila(t, v)).join('')}</dl>
     ${fichaMat(r)}
     <h2>Hilo</h2><div id="hi"><div class="vac">Cargando el hilo…</div></div></div>`;
@@ -1125,6 +1221,47 @@ async function abrirFicha(k, sinHistorial) {
     const items = await leerHilo(k); if (f.dataset.k !== k || f.hidden) return;
     $('hi').innerHTML = items.slice().sort((a, b) => b.ts - a.ts).map(i => { const t = i.t.replace(/\s+$/, ''), sis = HILO_SISTEMA.some(re => re.test(t.trim())); return `<div class="h${sis ? ' sis' : ''}"><small>${esc([i.ts ? new Date(i.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '', i.n || i.u].filter(Boolean).join(' · '))}</small>${esc(t)}</div>`; }).join('') || '<div class="vac">Sin mensajes.</div>';
   } catch (e) { if (e.sesion) { sesionMala = true; pintarEstado(); } const h = $('hi'); if (h && f.dataset.k === k) h.innerHTML = '<div class="vac">No se ha podido cargar el hilo.</div>'; }
+}
+// ---- Estado / comentar: elegir (estado opcional, comentario opcional) → confirmar → resultado comprobado ----
+let estK = '', estSel = null, estTxt = '';
+const fraseRellena = (f, r) => String(f).replace(/\{tecnico\}/g, cleanInitials(r.operario)).replace(/\{fecha\}/g, r.fVisita || '').replace(/\{num\}/g, r.num || '').replace(/\{sede\}/g, r.descSede || '');
+async function abrirEstado(k, seguir) {
+  const r = ticket(k); if (!r) return;
+  if (!seguir || estK !== k) { estK = k; estSel = null; estTxt = ''; }
+  const m = $('me');
+  m.innerHTML = `<div class="hoja est" role="dialog" aria-label="Estado y comentario"><h3>Estado / comentar · ${esc(String(r.num).slice(-6))}</h3><div class="m">Ahora: ${esc(r.estado || '—')}</div><div class="vac">Cargando los estados…</div><button class="fila" data-a="cmenu">Cancelar</button></div>`;
+  m.hidden = false;
+  let l; try { l = await cargarEstadosM(); } catch (e) { if (e.sesion) { sesionMala = true; pintarEstado(); } m.querySelector('.vac').textContent = 'No se han podido leer los estados de ATGO.'; return; }
+  if (m.hidden || estK !== k) return;
+  const ests = l.filter(x => norm(x.des) !== norm(r.estado));
+  m.innerHTML = `<div class="hoja est" role="dialog" aria-label="Estado y comentario"><h3>Estado / comentar · ${esc(String(r.num).slice(-6))}</h3><div class="m">${esc(r.descSede || '')} · ahora ${esc(r.estado || '—')}</div>
+    <div class="sub">Nuevo estado (opcional)</div><div class="chips">${ests.map(x => `<button class="chip" data-a="estsel" data-v="${x.estado}" aria-pressed="${!!estSel && estSel.estado === x.estado}">${esc(x.des)}</button>`).join('')}</div>
+    <div class="sub">Comentario en el hilo (opcional)</div><div class="chips">${frasesM().map(f => `<button class="chip fr" data-a="frase" data-t="${esc(fraseRellena(f, r))}">${esc(fraseRellena(f, r))}</button>`).join('')}</div>
+    <label class="lb">Comentario<textarea id="ecom" rows="3" maxlength="4000" placeholder="Escribe o dicta…">${esc(estTxt)}</textarea></label>
+    <div id="eres" class="m" role="status"></div>
+    <button class="fila prim" data-a="estrev">Revisar y enviar</button><button class="fila" data-a="cmenu">Cancelar</button></div>`;
+}
+function revisarEstado() {
+  const r = ticket(estK); if (!r) return;
+  estTxt = ($('ecom') || {}).value || estTxt;
+  if (!estSel && !sinEsp(estTxt)) { $('eres').textContent = 'Elige un estado o escribe un comentario.'; return; }
+  $('me').innerHTML = `<div class="hoja" role="dialog" aria-label="Confirmar"><h3>¿Enviar a ATGO?</h3><div class="m">${esc(String(r.num).slice(-6))} · ${esc(r.descSede || '')}</div>
+    ${estSel ? `<div class="cmb"><span class="p" style="--e:${estadoColor(r.estado)}">${esc(r.estado || '—')}</span> → <span class="p" style="--e:${estadoColor(estSel.des)}">${esc(estSel.des)}</span></div>` : '<div class="m">El estado no cambia.</div>'}
+    ${sinEsp(estTxt) ? `<div class="cmt"><small>Comentario</small>${esc(estTxt.trim())}</div>` : ''}
+    <div class="m">Despacho comprobará en ATGO que ${estSel && sinEsp(estTxt) ? 'el estado ha cambiado y el comentario aparece en el hilo' : estSel ? 'el estado ha cambiado' : 'el comentario aparece en el hilo'}. Si algo falla, te lo dirá y no lo reintentará solo.</div>
+    <div id="eres" class="m" role="status"></div>
+    <button class="fila prim" data-a="estenv">Enviar</button><button class="fila" data-a="estcom" data-k="${esc(estK)}" data-v="seguir">Cambiar</button><button class="fila" data-a="cmenu">Cancelar</button></div>`;
+}
+async function enviarEstado() {
+  const k = estK, r = ticket(k); if (!r || escribiendo) return;
+  raiz.querySelectorAll('#me button').forEach(x => { x.disabled = true; });
+  $('eres').textContent = 'Guardando y comprobando en ATGO…';
+  const est = estSel, txt = sinEsp(estTxt) ? estTxt.trim() : '', res = await estadoYComentario(k, est, txt), num = String(r.num).slice(-6);
+  if (est && (res.ok || res.estadoOk)) r.estado = est.des;
+  if (res.ok) { estK = ''; estSel = null; estTxt = ''; }
+  $('me').innerHTML = `<div class="hoja" role="alertdialog" aria-label="Resultado"><h3>${res.ok ? 'Hecho' : 'No se ha completado'}</h3><div class="${res.ok ? 'okm' : 'errm'}">${esc(res.ok ? num + ': ' + [est ? 'estado ' + est.des : '', txt ? 'comentario en el hilo' : ''].filter(Boolean).join(' y ') + '. Comprobado en ATGO.' : res.error)}</div><button class="fila" data-a="cmenu">Cerrar</button></div>`;
+  guardar(); pintar();
+  if (!$('fi').hidden && $('fi').dataset.k === k) abrirFicha(k, true);
 }
 const nombreTec = d => String(d || '').split(',').reverse().join(' ').trim();
 const fechaInput = es => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(es || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
@@ -1251,11 +1388,18 @@ function acciones(b) {
   const a = b.dataset.a, v = b.dataset.v;
   if (a === 'tab') {
     marcarVisto(); if (v === 'sin') sinPrev = PA.vistoSin ? new Set(PA.vistoSin) : null;
-    tab = v; marcarVisto(); $('v').scrollTop = 0; $('v').innerHTML = ''; pintar(); if (v === 'act' && !cierresAlDia()) cargarCierres();
+    tab = v; marcarVisto(); $('v').scrollTop = 0; $('v').innerHTML = ''; pintar(); if (v === 'act' && !cierresAlDia()) cargarCierres(); if (v === 'alm' && !almFresco() && !cargando) cargarAlmacen();
   }
   else if (a === 'asignar') abrirAsignar(b.dataset.k);
   else if (a === 'masz') abrirAsignar(b.dataset.k, true);
   else if (a === 'eligetec') confirmarAsignar(b.dataset.k, v);
+  else if (a === 'estcom') abrirEstado(b.dataset.k, v === 'seguir');
+  else if (a === 'estsel') { const x = (estadosM || []).find(e => String(e.estado) === v); estSel = estSel && x && estSel.estado === x.estado ? null : x || null; estTxt = ($('ecom') || {}).value || ''; raiz.querySelectorAll('#me [data-a="estsel"]').forEach(c => c.setAttribute('aria-pressed', String(!!estSel && String(estSel.estado) === c.dataset.v))); }
+  else if (a === 'frase') { const ta = $('ecom'); if (ta) { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + b.dataset.t; estTxt = ta.value; ta.focus(); } }
+  else if (a === 'estrev') revisarEstado();
+  else if (a === 'estenv') enviarEstado();
+  else if (a === 'almv') { almV = v; pintar(); }
+  else if (a === 'almtec') { almV = 't'; almSel = v; $('v').scrollTop = 0; pintar(); }
   else if (a === 'confasig') b.dataset.k === 'sel' ? hacerVarias(v) : hacerAsignar(b.dataset.k, v);
   else if (a === 'selsin') { selSin = selSin ? null : new Set(); pintar(); }
   else if (a === 'marca') { const k = b.dataset.k; if (selSin && k) { selSin.has(k) ? selSin.delete(k) : selSin.add(k); pintar(); } }
@@ -1303,7 +1447,7 @@ function acciones(b) {
   else if (a === 'borrar') { if (confirm('¿Borrar los datos guardados en este móvil?')) { try { [CLAVE, CLAVE_ALM, CLAVE_EQ, CLAVE_SRV].forEach(k => localStorage.removeItem(k)); } catch (e) { /* nada que borrar */ } salir(); } }
 }
 raiz.addEventListener('click', e => { if (trasDeslizar) { e.preventDefault(); return; } const b = e.target.closest('[data-a]'); if (b) { if (b.tagName === 'A') return; e.preventDefault(); acciones(b); } else if (e.target === $('me') && !asignando) $('me').hidden = true; });
-raiz.addEventListener('input', e => { if (e.target.id === 'bq') { busq = e.target.value; $('bqr').innerHTML = buscarHtml(busq); } });
+raiz.addEventListener('input', e => { if (e.target.id === 'bq') { busq = e.target.value; $('bqr').innerHTML = buscarHtml(busq); } else if (e.target.id === 'almq') { almQ = e.target.value; $('almr').innerHTML = almBuscarHtml(almQ); } else if (e.target.id === 'ecom') estTxt = e.target.value; });
 raiz.addEventListener('change', e => { const c = e.target.dataset.c; if (c === 'estado') { estadoInc = e.target.value; pintar(); } else if (c === 'zona') { zonaInc = e.target.value; pintar(); } else if (c === 'franja') { PA.franja = +e.target.value; guardarPA(); pintar(); } else if (c === 'dia') { PA.dia = +e.target.value; guardarPA(); pintar(); if (!cierresAlDia()) cargarCierres(); } });
 raiz.addEventListener('change', e => {
   const j = e.target.dataset.j; if (j == null) return;

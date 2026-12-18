@@ -255,10 +255,13 @@ igual('orden visita: próximas primero; luego sin fecha; al final las pasadas',
   const jwk = JSON.parse(/const CLAVE_SYNC = (\{[^}]+\})/.exec(bg)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
   igual('movil.js publicado tiene firma válida', cripto.verify('sha256', Buffer.from('despacho-movil|' + f.v + '|' + mov), { key: cripto.createPublicKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(f.firma, 'base64')), true);
   igual('la firma del móvil es de su versión', mov.includes("MOVIL_VERSION = '" + f.v + "'"), true);
-  igual('el móvil solo tiene dos llamadas a ATGO (leer y guardar ficha) y una al servidor (técnicos)', mov.split('fetch(').length - 1, 3);
+  igual('el móvil solo tiene tres llamadas a ATGO (leer, guardar ficha y estado/comentario) y una al servidor (técnicos)', mov.split('fetch(').length - 1, 4);
   igual('la llamada al servidor solo pide /equipos con la clave del servidor, nunca el token de ATGO', (x => x.split('fetch(').length === 2 && x.includes("'/equipos'") && x.includes("'Bearer ' + sv.c") && !x.includes('token(') && !/method\s*:/.test(x))(extraer(mov, 'function cargarEquipos(')), true);
-  igual('el móvil solo escribe con PUT', (mov.match(/method\s*:\s*'[A-Z]+'/g) || []).join(), "method: 'PUT'");
-  igual('el móvil no hace POST, PATCH ni DELETE', /['"](POST|PATCH|DELETE)['"]|XMLHttpRequest|sendBeacon|cambiar-estado/.test(mov), false);
+  igual('el móvil solo escribe con PUT (ficha y estado) y POST (comentario)', (mov.match(/method\s*:\s*'[A-Z]+'/g) || []).join(), "method: 'PUT',method: 'PUT',method: 'POST'");
+  igual('el móvil no hace PATCH ni DELETE', /['"](PATCH|DELETE)['"]|XMLHttpRequest|sendBeacon/.test(mov), false);
+  igual('el estado solo se cambia desde ponerEstado y el POST solo comenta el hilo', mov.split("'/api/v1/atgo/incidencias/cambiar-estado/'").length - 1 === 1 && extraer(mov, 'const ponerEstado =').includes("'/api/v1/atgo/incidencias/cambiar-estado/'") && extraer(mov, 'const comentarHilo =').includes("method: 'POST'") && (mov.match(/method: 'POST'/g) || []).length === 1, true);
+  igual('estado y comentario solo van a sus dos destinos de ATGO', (x => x.includes('destino no permitido') && x.includes('cambiar-estado') && x.includes('hilo') && x.split('fetch(').length === 2)(extraer(mov, 'function escribirAtgo(')), true);
+  igual('estado y comentario se comprueban leyendo ATGO después', (x => x.includes("leer('/incidencias/'") && x.includes('leerHilo(k)'))(extraer(mov, 'function estadoYComentario(')), true);
   igual('el móvil solo guarda fichas con la réplica del PC', (mov.match(/guardarFicha\([^)]/g) || []).every(x => x === 'guardarFicha(u') && mov.split('guardarFicha(urlGuardado(').length - 1 === 2, true);
   igual('el móvil solo guarda en una ficha de incidencia', (x => x.includes('atgo') && x.includes('incidencias') && x.includes('destino no permitido'))(extraer(mov, 'async function guardarFicha(')), true);
   igual('el móvil no envía el token a otro sitio', (mov.match(/https?:\/\/[^'"\s)]+/g) || []).every(u => /atgo\.tier1\.es|google\.com\/maps|wa\.me/.test(u) || /^https:\/\/…/.test(u)), true);

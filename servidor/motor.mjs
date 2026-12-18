@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright-core';
 
-const MOTOR_VERSION = '0.6.1';
+const MOTOR_VERSION = '0.6.2';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLAVES = process.env.DESPACHO_CLAVES || path.join(os.homedir(), '.despacho');          // nunca va al repositorio
 const DATOS = process.env.DESPACHO_DATOS || path.join(os.homedir(), '.local', 'share', 'despacho-motor');
@@ -475,6 +475,8 @@ async function guardarConfig(b) {
   const vieja = leerJson(F.config, {}), ahora = Date.now();
   // perfiles: la configuración de la PWA (perfiles, nómina, vacaciones) para la página sombra; si no viene, se conserva
   const perfiles = b.perfiles && typeof b.perfiles === 'object' && b.perfiles.tecs ? b.perfiles : vieja.perfiles;
+  // movil: teléfonos de los técnicos y frases rápidas de la PWA, para Despacho móvil (GET /equipos); si no viene, se conserva
+  const movil = b.movil && typeof b.movil === 'object' ? movilLimpio(b.movil) : vieja.movil;
   const fuentes = (Array.isArray(vieja.fuentes) ? vieja.fuentes : []).filter(f => f && Array.isArray(f.ops) && ahora - f.at < FUENTE_HORAS * 3600000);
   const f = fuentes.find(x => listaId(x.ops) === listaId(ops));
   if (f) f.at = ahora; else fuentes.push({ ops, at: ahora });
@@ -483,7 +485,7 @@ async function guardarConfig(b) {
   while (fuentes.length > 1 && union(fuentes.map(x => x.ops)).length > MAX_OPS) fuentes.pop();   // tope: se quedan las más recientes
   const todos = union(fuentes.map(x => x.ops));
   const permitidos = union([perm, todos]);
-  fs.writeFileSync(F.config, JSON.stringify({ operarios: todos, permitidos, fuentes, at: ahora, ...(perfiles ? { perfiles } : {}) }));
+  fs.writeFileSync(F.config, JSON.stringify({ operarios: todos, permitidos, fuentes, at: ahora, ...(perfiles ? { perfiles } : {}), ...(movil ? { movil } : {}) }));
   if (listaId(vieja.operarios || []) !== listaId(todos) && estado.sesion === 'ok') {
     log('Técnicos a sincronizar:', todos.length, '(' + fuentes.length + (fuentes.length === 1 ? ' lista)' : ' listas)'));
     await mandarConfig().catch(e => fallo(e.message));
@@ -502,7 +504,15 @@ function equiposDe(c) {
     if (typeof n.z === 'string') mov[op] = n.z.slice(0, 40);
     if (n.baja || (Array.isArray(n.vac) && n.vac.some(v => v && !v.p && v.d <= hoy && hoy <= v.h))) fuera.push(op);
   });
-  return { tecs, mov, fuera, at: c.at || 0 };
+  const m = c.movil || {};
+  return { tecs, mov, fuera, tel: m.tel || {}, frases: m.frases || [], at: c.at || 0 };
+}
+// Solo siglas → teléfono (dígitos y +) y hasta 40 frases de 200 caracteres
+function movilLimpio(m) {
+  const tel = {};
+  Object.entries(m.tel && typeof m.tel === 'object' ? m.tel : {}).forEach(([op, t]) => { const n = String(t || '').replace(/[^\d+]/g, '').slice(0, 16); if (/^[A-Z0-9]{2,12}$/.test(op) && n.replace(/\D/g, '').length >= 6) tel[op] = n; });
+  const frases = (Array.isArray(m.frases) ? m.frases : []).map(f => String(f || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 40);
+  return { tel, frases };
 }
 const limpiaOps = a => [...new Set((Array.isArray(a) ? a : []).map(x => String(x).trim().toUpperCase()).filter(x => /^[A-Z0-9]{2,12}$/.test(x)))];
 http.createServer(async (req, res) => {

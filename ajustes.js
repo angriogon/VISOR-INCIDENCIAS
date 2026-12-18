@@ -3,16 +3,17 @@
 // asistente de inicio, diagnóstico, resumen matinal, aviso de técnico sin actividad y exportar a Excel.
 // Usa utilidades de app.js, dia.js, herramientas.js, edicion.js y panel.js solo en tiempo de llamada.
 
-const APP_VERSION = '1.64.0';   // súbela a la vez que VERSION en sw.js
+const APP_VERSION = '1.65.0';   // súbela a la vez que VERSION en sw.js
 const NOVEDADES = [
+  { v: '1.65.0', f: '2026-12-18', l: ['Despacho móvil 1.17.0: pestaña Almacén (buscar un artículo y ver quién lo tiene, o lo que lleva cada técnico), cambiar el estado y comentar en el hilo desde la ficha (con confirmación y comprobado en ATGO), llamar al técnico y aviso «Sin material» en sus tickets.', 'Los teléfonos de los técnicos y tus respuestas rápidas llegan al móvil por el servidor.'] },
   { v: '1.64.0', f: '2026-12-15', l: ['Incidencias más limpia: la tarjeta de cada técnico solo muestra sus siglas, su nombre y su estado (EN RUTA, LIBRE, BAJA o VACACIONES). Al abrirla aparecen Replanificar, Ruta de hoy y Seleccionar, y después sus incidencias.', 'El resumen (abiertas, escaladas, sin fecha, retrasos) sale al pasar el ratón por la cabecera. Despacho móvil 1.16.0: la misma cabecera limpia.'] },
   { v: '1.63.1', f: '2026-12-15', l: ['Incidencias: en tarjetas estrechas (varias columnas en pantallas grandes) la cabecera del técnico ya no se superpone. Arriba, siglas, nombre y estado; debajo, la barra de hoy, los contadores y los botones.'] },
   { v: '1.63.0', f: '2026-12-14', l: ['Incidencias: cada técnico se distingue mejor y ocupa menos. Una franja arriba y un punto con su color; en una sola línea, siglas, nombre, estado, barra de hoy, contadores (hoy, abiertas, caducadas, escaladas, sin fecha, material) y los botones Replanificar y Seleccionar.', 'Cada ticket sigue con el color de su estado, con las filas algo más compactas. Despacho móvil 1.15.0: la misma cabecera en la lista de técnicos.'] },
   { v: '1.62.2', f: '2026-12-13', l: ['Mi día en portátil y tablet: Tu equipo y Seguimiento van uno debajo del otro en la columna derecha, sin hueco entre ellos.', 'Mismo tipo de letra en todos los títulos de Mi día (Ahora, Por asignar, Riesgos, Pendiente por tipo…).'] },
-  { v: '1.62.1', f: '2026-12-13', l: ['Cerradas · últimos 15 días: la hora es la del cierre real, sacada del hilo de ATGO. Antes, si Despacho llevaba horas sin abrirse (p. ej. en la tablet), todas salían con la hora a la que las vio; mientras llega el hilo, esa hora sale en gris y cursiva.'] },
 ];
 // Resumen de lo más importante de las versiones anteriores a las 5 últimas (se ve en ⓘ › Anteriores)
 const ANTERIORES = [
+  'Cerradas con la hora real del cierre, sacada del hilo de ATGO',
   'Sedes genéricas: el sitio real se lee del hilo para la zona, la cercanía y la misma sede',
   'Replanificar: reparte entre los demás las visitas de un técnico que no sale, con la misma cita',
   'Almacén más compacto: tabla densa con el tipo de cada artículo y resumen de lo que falta',
@@ -76,7 +77,7 @@ const ANTERIORES = [
   'Libres ahora en Mi día y etiqueta LIBRE en Incidencias',
   'Sección Almacén: stock en positivo por técnico y operaciones, solo consulta'
 ];
-const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.62.0';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
+const NOV_VISIBLES = 5, ANTERIORES_HASTA = '1.62.1';   // al añadir una versión, quita la más antigua de NOVEDADES y resúmela aquí si importa
 const NOV_KEY = 'dispatcher_version_vista_v1', BIENV_KEY = 'dispatcher_bienvenida_v1', DATOS_VER_KEY = 'dispatcher_datos_version_v1';
 
 // ---- Novedades de la versión ----
@@ -636,7 +637,7 @@ async function srvRevisar(forzar) {
     if (!window.__despachoSombra) asigCargar();   // Sin asignar › Asignadas: el contador de sin revisar (como mucho cada minuto)
     // El servidor sincroniza los mismos técnicos que esta PWA (perfil activo)
     // y recibe tus perfiles y nómina (vacaciones, bajas, habilidades) para proponer como tú en el modo sombra
-    if (source === 'atgo' && OPERARIOS.length && OPERARIOS.length <= 200) srvPedir('/config', { operarios: OPERARIOS, permitidos: TODOS_OPS, ...(window.__despachoSombra ? {} : { perfiles: perfilCfg }) }).catch(() => {});
+    if (source === 'atgo' && OPERARIOS.length && OPERARIOS.length <= 200) srvPedir('/config', { operarios: OPERARIOS, permitidos: TODOS_OPS, ...(window.__despachoSombra ? {} : { perfiles: perfilCfg, movil: { tel: tecCfg.tel, frases: frases() } }) }).catch(() => {});
   } catch (e) { srvUltimo = { ok: false, error: e.message }; }
   finally {
     srvPidiendo = false; srvAt = Date.now();
